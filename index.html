@@ -320,19 +320,38 @@ function genPatch(r,kind){
   }
   p.name=KNAME[kind];return p;
 }
-function genKit(r,style){
-  const R=Rr(r);const k={
-    kick:{f0:R(130,260),f1:R(38,56),pd:R(.012,.04),dec:R(.09,.22),drive:R(1.2,4.5),click:R(.1,.8)},
-    snare:{body:R(150,290),ba:R(.3,1),nf:R(1300,4500),nq:R(.5,1.5),nd:R(.07,.25),clap:R(0,1),cf:R(900,1800),metal:r()<.3?R(.2,.7):0,mf:R(300,700),drive:R(1.3,4),verb:R(.12,.45)},
-    hat:{hp:R(5500,9500),cd:R(.02,.07),od:R(.15,.45),metal:r()<.4},
-    perc:{f:R(380,1400),dec:R(.03,.12),t:pick(r,['rim','click','tom'])},crash:{hp:R(3000,6000),dec:R(1.2,2.8)}};
-  if(style==='riddim'||style==='tearout'){k.snare.metal=R(.3,.8);k.snare.drive=R(2.5,5);k.kick.drive=R(3,6)}
-  if(style==='classic'){k.kick.dec=R(.12,.2);k.kick.f0=R(110,160);k.snare.drive=R(1.1,1.8);k.snare.verb=R(.3,.55);k.snare.clap=R(.5,1);k.perc.t='rim'}
-  if(style==='trap'){k.kick.dec=R(.15,.3);k.snare.clap=R(.7,1);k.hat.metal=true;k.hat.cd=R(.02,.04)}
-  if(style==='drumstep'){k.snare.nf=R(2500,5000);k.kick.f0=R(180,260)}
-  const kd=k.kick.dec>.17?'boomy':k.kick.drive>3.5?'distorted':k.kick.click>.5?'clicky':'punchy';
-  const sd=k.snare.metal>.4?'metal':k.snare.clap>.7?'clap':k.snare.nd>.18?'long':'tight';
-  k.name=kd+' kick, '+sd+' snare';return k;
+/* drum kits: every track picks a kick, snare, clap, hat, cymbal and percussion model, each with random tuning */
+const KICKT={punch:'punchy',boom:'808 boom',dist:'distorted',click:'clicky',sub:'sub',thud:'thud'},SNT={crack:'crack',fat:'fat',clap:'clap',metal:'metal',rim:'rimshot',snap:'snap',trap:'trap'};
+const HATT={metal808:'808 hats',noise:'noise hats',shaker:'shaker',tick:'tick hats',sizzle:'sizzle hats',tamb:'tambourine'},CRT={noise:'wash crash',metal:'metal crash',china:'china',ride:'ride',splash:'splash'};
+const PCT={rim:'rim',click:'click',tom:'tom',cowbell:'cowbell',shaker:'shaker',conga:'conga',block:'woodblock',snap:'finger snap'};
+function genKit(r,style,tw){
+  const R=Rr(r);
+  const kt=pickW(r,tw?[['boom',3],['punch',2.5],['sub',2],['thud',1],['click',1],['dist',.6]]:style==='riddim'||style==='tearout'?[['dist',3],['punch',2],['thud',1.5],['click',1]]:style==='classic'?[['sub',2],['thud',2],['punch',1.5]]:style==='trap'?[['boom',3],['punch',1.5],['sub',1]]:[['punch',3],['click',1.5],['dist',1.2],['thud',1],['boom',1],['sub',1]]);
+  const kick={t:kt,f0:R(130,260),f1:R(38,56),pd:R(.012,.04),dec:R(.09,.22),drive:R(1.2,4.5),click:R(.1,.8)};
+  if(kt==='punch')Object.assign(kick,{f0:R(180,260),dec:R(.09,.14),drive:R(1.6,2.6),click:R(.3,.6)});
+  if(kt==='boom')Object.assign(kick,{f0:R(120,170),f1:R(38,47),dec:R(.3,.6),drive:R(1.3,2),click:R(.1,.35),pd:R(.02,.045)});
+  if(kt==='dist')Object.assign(kick,{drive:R(5,8),dec:R(.12,.2),click:R(.3,.7)});
+  if(kt==='click')Object.assign(kick,{click:R(.8,1),dec:R(.08,.12),f0:R(200,280)});
+  if(kt==='sub')Object.assign(kick,{click:R(.03,.12),f0:R(90,130),dec:R(.18,.3),drive:R(1.2,1.8)});
+  if(kt==='thud')Object.assign(kick,{f0:R(140,200),dec:R(.07,.1),drive:R(2.5,3.5),click:R(.1,.3),pd:R(.008,.015)});
+  const st=pickW(r,tw?[['trap',3],['clap',2.5],['snap',2],['crack',1],['fat',1]]:style==='riddim'||style==='tearout'?[['metal',3],['crack',2],['rim',1],['fat',1]]:style==='classic'?[['fat',2],['clap',2],['rim',1.5],['crack',1]]:[['crack',2],['fat',2],['clap',1.5],['metal',1],['rim',1],['snap',1],['trap',1]]);
+  const snare={t:st,body:R(150,290),ba:R(.3,1),nf:R(1300,4500),nq:R(.5,1.5),nd:R(.07,.25),clap:R(0,.5),cf:R(900,1800),metal:0,mf:R(300,700),drive:R(1.3,4),verb:R(.12,.45),snap:0,rim:0};
+  if(st==='crack')Object.assign(snare,{nf:R(3000,5500),nd:R(.08,.14),ba:R(.3,.6)});
+  if(st==='fat')Object.assign(snare,{body:R(150,190),ba:R(.8,1.1),nd:R(.18,.3),nf:R(1200,2500)});
+  if(st==='clap')Object.assign(snare,{clap:R(.85,1.1),ba:R(.15,.4),nd:R(.06,.12)});
+  if(st==='metal')Object.assign(snare,{metal:R(.45,.85),drive:R(2.5,5)});
+  if(st==='rim')Object.assign(snare,{rim:R(.7,1),nd:R(.05,.1),ba:R(.2,.4)});
+  if(st==='snap')Object.assign(snare,{snap:R(.7,1),clap:R(.3,.6),nd:R(.05,.1),ba:R(.1,.3)});
+  if(st==='trap')Object.assign(snare,{clap:R(.8,1),snap:R(.3,.6),nd:R(.1,.16),ba:R(.3,.6)});
+  const ht=pickW(r,tw?[['metal808',3],['tick',2],['shaker',2],['tamb',1.2],['noise',.8],['sizzle',.6]]:[['metal808',2],['noise',2],['tick',1.2],['shaker',1],['sizzle',1],['tamb',.6]]);
+  const hat={t:ht,hp:R(5500,9500),bp:R(7500,12500),cd:R(.02,.07),od:R(.15,.45),sc:R(1.2,2.4)};
+  const ct=pickW(r,tw?[['splash',2],['ride',2],['metal',1.5],['noise',1],['china',.8]]:[['noise',2],['metal',2],['china',1.2],['ride',1],['splash',1]]);
+  const crash={t:ct,hp:R(3000,6000),dec:ct==='splash'?R(.5,.9):ct==='ride'?R(1,1.8):R(1.2,2.8),seed:Math.floor(r()*1e6)};
+  const pt=pickW(r,tw?[['cowbell',2.5],['snap',2],['conga',2],['shaker',1.5],['block',1],['rim',1]]:style==='classic'?[['rim',3],['click',1],['block',1]]:[['rim',2],['click',1.5],['tom',1.5],['block',1],['conga',1],['cowbell',.6],['shaker',.8],['snap',.6]]);
+  const perc={t:pt,f:R(380,1400),dec:R(.03,.12)};
+  const clap={n:2+Math.floor(r()*3),sp:R(.006,.012),f:R(950,2000),tail:R(.05,.14)};
+  const k={kick,snare,hat,perc,crash,clap,crashUse:pickW(r,tw?[['sparse',2],['none',1.2],['full',1]]:[['full',3],['sparse',1]])};
+  k.name=KICKT[kt]+' kick, '+SNT[st]+' snare, '+HATT[ht]+', '+CRT[ct]+', '+PCT[pt];return k;
 }
 function genChordSnd(r,type){const R=Rr(r);
   const d={supersaw:{n:5+Math.floor(r()*3),det:R(12,30),cut:R(.55,1),atk:R(.005,.04),dec:.3,sus:.85,rel:R(.05,.2)},
@@ -437,7 +456,10 @@ function hatsPat(r,kind){const h=[];
     else if(kind==='off'&&s%4===2)h.push([s,.5]);
     else if(kind==='sparse'&&(s===6||s===14))h.push([s,.45,1]);
     else if(kind==='shuffle')h.push([s,s%4===2?.45:s%2?.22:.3]);
-    else if(kind==='trap'&&s%2===0)h.push([s,s%4===0?.4:.3])}
+    else if(kind==='trap'&&s%2===0)h.push([s,s%4===0?.4:.3]);
+    else if(kind==='gallop'&&[0,2,3,6,8,10,11,14].includes(s))h.push([s,s%4===2?.45:.3]);
+    else if(kind==='shk16')h.push([s,s%2?.2:s%4===2?.42:.3])}
+  if(kind==='trip')for(let x=0;x<16-1e-6;x+=4/3)h.push([x,Math.round(x*3)%4===0?.42:.28]);
   if(kind==='trap'){const at=pick(r,[4,8,12,6,10]);const roll=pick(r,[.5,2/3,1/3]);for(let x=at;x<at+pick(r,[2,4]);x+=roll)h.push([x,.22+.1*r()])}
   return h}
 function grooveFor(r,style,mode){
@@ -530,7 +552,7 @@ function twerkGroove(r,mode){const g={k:[],s:[[8,1]],h:[],p:[],cl:[[8,.85]]};
   if(mode==='jersey'){g.k=[0,3,6,10,12].map(s=>[s,1]);g.cl=[[4,.75],[8,.9],[12,.75]];g.h=hatsPat(r,'off');return g}
   g.k=pick(r,[[0,3,6,10],[0,6,7,10],[0,3,7,10,13],[0,3,10,11],[0,6,10,13],[0,3,6,11,14]]).map(s=>[s,1]);
   if(r()<.6)g.s.push([pick(r,[7,15,14]),.3]);if(r()<.4)g.cl.push([pick(r,[15,11]),.4]);
-  g.h=hatsPat(r,pickW(r,[['trap',3],['8',1.5],['16',1]]));g.p=[3,6,11,14].filter(()=>r()<.5).map(s=>[s,.5]);return g}
+  g.h=hatsPat(r,pickW(r,[['trap',3],['trip',1.5],['gallop',1.5],['shk16',1.2],['8',1.2],['off',1]]));g.p=[3,6,11,14].filter(()=>r()<.5).map(s=>[s,.5]);return g}
 function genTwerkBar(r,X,kicks,chordOff,prev){
   const st=[...new Set(kicks.concat([2,5,9,12,13,14].filter(()=>r()<.3)))].filter(s=>s!==8&&s!==9).sort((a,b)=>a-b);const ev=[];
   st.forEach((s,j)=>{const nx=st[j+1]??16,room=(nx>8&&s<8?8:nx)-s;if(room<=0)return;const len=Math.min(room,pickW(r,[[1,2],[2,3],[3,2],[4,.7]]));
@@ -548,7 +570,7 @@ function genSong(o){
   const kw=TW?ST.kinds.map(([k,w])=>[k,k==='screech'||k==='laser'||k==='neuro'?w*.35:w]).concat([['808',4]]):ST.kinds;
   const kinds=TW?['808']:[];while(kinds.length<np){const k=pickW(r,kw);if(kinds.filter(x=>x===k).length<2)kinds.push(k)}
   const patches=kinds.map(k=>genPatch(r,k));const seen={};patches.forEach(p=>{seen[p.name]=(seen[p.name]||0)+1;if(seen[p.name]>1)p.name+=' '+['','','II','III'][seen[p.name]]});
-  const kit=genKit(r,style);const ext=pickW(r,TW?[['7',4],['',2],['sus2',1.5]]:ST.ext);
+  const kit=genKit(r,style,TW);const ext=pickW(r,TW?[['7',4],['',2],['sus2',1.5]]:ST.ext);
   const snd={intro:genChordSnd(r,pickW(r,CHW.intro[style])),build:genChordSnd(r,pickW(r,TW?[['pad',2],['stab',1],['keys',1]]:CHW.build)),break:genChordSnd(r,pickW(r,CHW.break[style]||CHW.break.def)),
     drop:genChordSnd(r,'supersaw'),lead:{type:TW?pickW(r,[['vox',3],['whistle',2],['pluck',1]]):pickW(r,[['pluck',2],['bell',1.5],['supersaw',style==='melodic'?3:1],['chip',1],['whistle',.8],['vox',1.2]])},
     chop:{shift:TW?R(.82,1.02):R(1,1.35),wave:pick(r,['sawtooth','square']),vib:TW?R(4,14):R(0,12)},arp:r()<.5};
@@ -843,24 +865,47 @@ function renderKit(ctx,K){
     const a=t<.0015?t/.0015:t<.03?1:Math.exp(-(t-.03)/k.dec),sub=Math.sin(ph)*a*(1-.25*Math.min(1,t/.12)),punch=Math.sin(ph2)*.35*Math.exp(-t/.025);
     const clk=(bp(rn())*1.4*Math.exp(-t/.0035)+Math.sin(2*Math.PI*1750*t)*.5*Math.exp(-t/.004))*k.click;d[i]=th(sub+punch+clk,k.drive)}});
   /* snare: two-mode shell + crack + noise wires + optional clap/metal ring */
-  const snare=mk(.55+s.nd,(d,n)=>{const bp=biq('bp',s.nf,s.nq,sr),bp2=biq('bp',s.cf,1.2,sr),hp=biq('hp',5500,.7,sr);let p1=0,p2=0;const mf=[1,1.48,2.13,2.87].map(x=>x*s.mf);
+  const snare=mk(.55+s.nd,(d,n)=>{const bp=biq('bp',s.nf,s.nq,sr),bp2=biq('bp',s.cf,1.2,sr),hp=biq('hp',5500,.7,sr),bp3=biq('bp',2400,2.5,sr),bp4=biq('bp',3200,1.5,sr);let p1=0,p2=0;const mf=[1,1.48,2.13,2.87].map(x=>x*s.mf);
     for(let i=0;i<n;i++){const t=i/sr,pd=1+.35*Math.exp(-t/.012);p1+=s.body*pd/sr;p2+=s.body*1.68*pd/sr;
       const shell=(Math.sin(2*Math.PI*p1)*Math.exp(-t/.07)+Math.sin(2*Math.PI*p2)*.45*Math.exp(-t/.045))*s.ba;
       const crack=hp(rn())*.9*Math.exp(-t/.007),wires=bp(rn())*1.4*(t<.002?t/.002:1)*Math.exp(-t/(s.nd/3));
       const cl=t<.009?Math.exp(-t/.0035):t<.018?Math.exp(-(t-.009)/.0035):Math.exp(-(t-.018)/.03);
-      let m=0;if(s.metal)for(const x of mf)m+=Math.sin(2*Math.PI*x*t);d[i]=th(shell+crack+wires+bp2(rn())*1.6*s.clap*cl+m*s.metal*.35*Math.exp(-t/.07),s.drive)}});
+      let m=0;if(s.metal)for(const x of mf)m+=Math.sin(2*Math.PI*x*t);
+      const snp=s.snap?bp3(rn())*1.8*s.snap*(t<.004?Math.exp(-t/.0015):Math.exp(-(t-.004)/.012)):0,rim=s.rim?(Math.sin(2*Math.PI*1650*t)*.6+bp4(rn()))*s.rim*Math.exp(-t/.009):0;
+      d[i]=th(shell+crack+wires+bp2(rn())*1.6*s.clap*cl+m*s.metal*.35*Math.exp(-t/.07)+snp+rim,s.drive)}});
   /* clap: four irregular bursts and a short diffuse tail */
-  const clap=mk(.45,(d,n)=>{const bp=biq('bp',1350,1.3,sr),hp=biq('hp',700,.7,sr),bs=[0,.0075+Math.random()*.004,.017+Math.random()*.004,.026+Math.random()*.005];
-    for(let i=0;i<n;i++){const t=i/sr;let env=0;for(let j=0;j<bs.length;j++){const u=t-bs[j];if(u>=0)env=Math.max(env,(j<3?Math.exp(-u/.0028):Math.exp(-u/.085)))}d[i]=th(hp(bp(rn()))*3.2*env,1.6)}});
-  /* hats: six-square metallic core blended with noise, band-limited */
-  const mh=dec=>mk(dec*5+.02,(d,n)=>{const hp=biq('hp',h.hp,.7,sr),bp=biq('bp',10500,.9,sr);const fr=[205.3,304.4,369.6,522.7,540,800].map(x=>x*1.7);const mix=h.metal?.75:.45;
-    for(let i=0;i<n;i++){const t=i/sr;let x=0;for(const f of fr)x+=((t*f)%1<.5?1:-1);x=x/6*mix+rn()*(1-mix);d[i]=hp(bp(x)*1.6+x*.25)*(t<.0008?t/.0008:1)*Math.exp(-t/(dec/3))}});
-  const hat=mh(h.cd),ohat=mh(h.od);
-  const perc=mk(pc.dec*6+.02,(d,n)=>{let ph=0;const bp=biq('bp',pc.f*3,2,sr);for(let i=0;i<n;i++){const t=i/sr;
-    if(pc.t==='tom'){ph+=(pc.f*.4*(1+.5*Math.exp(-t/.04)))/sr;d[i]=Math.sin(2*Math.PI*ph)*Math.exp(-t/(pc.dec*2))}
-    else if(pc.t==='rim'){ph+=pc.f/sr;d[i]=((4*Math.abs(ph%1-.5)-1)*.7+bp(rn())*.6)*Math.exp(-t/(pc.dec/2))}
-    else d[i]=bp(rn())*2*Math.exp(-t/(pc.dec/3))}});
-  const crash=mk(c.dec+.2,(d,n)=>{const hp=biq('hp',c.hp,.7,sr),hp2=biq('hp',c.hp*1.6,.5,sr);for(let i=0;i<n;i++){const t=i/sr;d[i]=(hp(rn())*.7+hp2(rn())*.3)*Math.exp(-t/(c.dec/5))}});
+  const C=K.clap||{n:4,sp:.009,f:1350,tail:.085};
+  const clap=mk(.45,(d,n)=>{const bp=biq('bp',C.f,1.3,sr),hp=biq('hp',700,.7,sr),bs=[];for(let j=0;j<C.n;j++)bs.push(j*C.sp*(1+(Math.random()-.5)*.4));
+    for(let i=0;i<n;i++){const t=i/sr;let env=0;for(let j=0;j<bs.length;j++){const u=t-bs[j];if(u>=0)env=Math.max(env,(j<bs.length-1?Math.exp(-u/.0028):Math.exp(-u/C.tail)))}d[i]=th(hp(bp(rn()))*3.2*env,1.6)}});
+  const fr6=[205.3,304.4,369.6,522.7,540,800].map(x=>x*(h.sc||1.7));
+  const mh=(dec,open)=>mk(dec*5+.03,(d,n)=>{const hp=biq('hp',h.hp,.7,sr),bp=biq('bp',h.bp||10500,.9,sr),bs=biq('bp',6000,1.5,sr);const tt=h.t||'metal808';const jf=[6200,7400,8900,10300].map(x=>x*(.9+Math.random()*.2));
+    for(let i=0;i<n;i++){const t=i/sr;let x=0,env=Math.exp(-t/(dec/3));
+      if(tt==='metal808'){for(const f of fr6)x+=((t*f)%1<.5?1:-1);x=hp(bp(x/6*.8+rn()*.25)*1.6)}
+      else if(tt==='noise')x=hp(rn())*.9;
+      else if(tt==='shaker'){x=bs(rn())*1.6;env*=Math.min(1,t/.007)}
+      else if(tt==='tick'){x=hp(bp(rn()*1.4)+Math.sin(2*Math.PI*8200*t)*.4);env=Math.exp(-t/(dec/(open?3:6)))}
+      else if(tt==='sizzle'){x=hp(rn()*(.6+(Math.random()<.02?3:0)))}
+      else{for(const f of jf)x+=Math.sin(2*Math.PI*f*t);x=hp(x*.18*(.6+.4*Math.abs(rn()))+rn()*.35)}
+      d[i]=x*(t<.0008?t/.0008:1)*env}});
+  const hat=mh(h.cd,0),ohat=mh(h.od,1);
+  const perc=mk(Math.max(.25,pc.dec*6+.02),(d,n)=>{let ph=0;const bp=biq('bp',pc.f*3,2,sr),bpc=biq('bp',pc.f*1.8,1.2,sr),bps=biq('bp',5200,1.4,sr),bpn=biq('bp',2200,3,sr);
+    for(let i=0;i<n;i++){const t=i/sr;
+      if(pc.t==='tom'){ph+=(pc.f*.4*(1+.5*Math.exp(-t/.04)))/sr;d[i]=Math.sin(2*Math.PI*ph)*Math.exp(-t/(pc.dec*2))}
+      else if(pc.t==='rim'){ph+=pc.f/sr;d[i]=((4*Math.abs(ph%1-.5)-1)*.7+bp(rn())*.6)*Math.exp(-t/(pc.dec/2))}
+      else if(pc.t==='cowbell'){const f1=pc.f*.55+300;d[i]=bpc(((t*f1)%1<.5?1:-1)*.5+((t*f1*1.48)%1<.5?1:-1)*.5)*(t<.004?1.4:Math.exp(-(t-.004)/.09))}
+      else if(pc.t==='shaker')d[i]=bps(rn())*1.8*Math.min(1,t/.012)*Math.exp(-t/.05);
+      else if(pc.t==='conga'){ph+=(pc.f*.3+120)*(1+.25*Math.exp(-t/.015))/sr;d[i]=Math.sin(2*Math.PI*ph)*Math.exp(-t/.09)+bp(rn())*.35*Math.exp(-t/.004)}
+      else if(pc.t==='block'){ph+=(pc.f+300)/sr;d[i]=(Math.sin(2*Math.PI*ph)+bp(rn())*.3)*Math.exp(-t/.018)}
+      else if(pc.t==='snap'){const u=t<.006?t:t-.006;d[i]=bpn(rn())*2.2*Math.exp(-u/.011)*(t<.006?.6:1)+Math.sin(2*Math.PI*1150*t)*.3*Math.exp(-t/.02)}
+      else d[i]=bp(rn())*2*Math.exp(-t/(pc.dec/3))}});
+  const crash=mk(c.dec+.25,(d,n)=>{const hp=biq('hp',c.hp,.7,sr),hp2=biq('hp',c.hp*1.6,.5,sr),hp7=biq('hp',7000,.7,sr);const rr=rngFrom(c.seed||5);const pf=[...Array(12)].map(()=>300+rr()*8700),pd=pf.map(()=>.3+rr()*.7);
+    const bell=[810,1170,1590].map(x=>x*(.85+rr()*.3)),tt=c.t||'noise';
+    for(let i=0;i<n;i++){const t=i/sr,ev=Math.exp(-t/(c.dec/5));let x;
+      if(tt==='metal'){x=0;for(let j=0;j<12;j++)x+=Math.sin(2*Math.PI*pf[j]*t)*Math.exp(-t/(c.dec*pd[j]/4));x=hp(x*.18+rn()*.35*ev)}
+      else if(tt==='china'){x=0;for(let j=0;j<6;j++)x+=((t*pf[j])%1<.5?1:-1);x=hp(th(x*.3+rn()*.6,2.5))*ev}
+      else if(tt==='ride'){x=0;for(const f of bell)x+=Math.sin(2*Math.PI*f*t);x=x*.25*Math.exp(-t/.5)+hp7(rn())*.45*ev}
+      else x=(hp(rn())*.7+hp2(rn())*.3)*ev;
+      d[i]=x}});
   const rev=ctx.createBuffer(1,crash.length,sr);const rd=rev.getChannelData(0),cd=crash.getChannelData(0);for(let i=0;i<cd.length;i++)rd[i]=cd[cd.length-1-i];
   return{kick,snare,clap,hat,ohat,perc,crash,rev,verb:s.verb}}
 function kitFor(E,song){let k=E.kits.get(song.id);if(!k){k=renderKit(E.ctx,song.kit);E.kits.set(song.id,k);if(E.kits.size>4)E.kits.delete(E.kits.keys().next().value)}return k}
@@ -868,9 +913,9 @@ function hit(E,buf,t,v,dest,rate,short){const s=E.ctx.createBufferSource();s.buf
   const g=E.G(v);if(short){g.gain.setValueAtTime(v,t);g.gain.setTargetAtTime(0,t+short,short*.4)}s.connect(g);g.connect(dest);s.start(t);return s}
 const DV={kick:.95,snare:.8,clap:.6,hat:.35,ohat:.3,perc:.45};
 function riser(E,t,d,v,kind){
-  const n=noiseSrc(E,t,d),bp=F(E,'bandpass',250,1.5),g=E.G(0);bp.frequency.setValueAtTime(250,t);bp.frequency.exponentialRampToValueAtTime(9000,t+d);
-  g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(v*.32,t+d);n.connect(bp);bp.connect(g);g.connect(E.b.fx.i);const sv=E.G(.4);g.connect(sv);sv.connect(E.rvIn);
-  if(kind!=='noise'){const o=E.ctx.createOscillator();o.type=kind==='siren'?'square':'sawtooth';o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(kind==='siren'?1760:880,t+d);
+  const n=noiseSrc(E,t,d),bp=F(E,'bandpass',250,kind==='reso'?7:1.5),g=E.G(0);if(kind==='tone')v*=.001;bp.frequency.setValueAtTime(250,t);bp.frequency.exponentialRampToValueAtTime(9000,t+d);
+  g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(v*(kind==='reso'?.6:.32),t+d);n.connect(bp);bp.connect(g);g.connect(E.b.fx.i);const sv=E.G(.4);g.connect(sv);sv.connect(E.rvIn);
+  if(kind==='tone')v*=1000;if(kind!=='noise'&&kind!=='reso'){const o=E.ctx.createOscillator();o.type=kind==='siren'?'square':'sawtooth';o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(kind==='siren'?1760:880,t+d);
     if(kind==='siren'){const l=E.ctx.createOscillator();l.frequency.value=6;const lg=E.G(30);l.connect(lg);lg.connect(o.detune);l.start(t);l.stop(t+d)}
     const lp=F(E,'lowpass',2600),og=E.G(0);og.gain.setValueAtTime(0,t);og.gain.linearRampToValueAtTime(v*.07,t+d);o.connect(lp);lp.connect(og);og.connect(E.b.fx.i);o.start(t);o.stop(t+d)}}
 function impact(E,t,v){
@@ -935,9 +980,9 @@ function scheduleBar(E,song,bi,t0,bpm){
     else hit(E,K[d.d],tt,d.v*DV[d.d],d.d==='hat'?E.hatPan:d.d==='ohat'?E.ohPan:d.d==='perc'?E.pcPan:d.d==='kick'?E.kickIn:dbus,d.r);
     if(d.d==='kick'||(d.d==='snare'&&d.v>.5)||d.d==='clap')duck.add(tt)}
   if(B.roll){const R=B.roll;for(let s=0;s<end-1e-6;s+=R.div){const p=s/16;hit(E,K.snare,T(s),(R.v0+(R.v1-R.v0)*p)*DV.snare,E.snBus,1+R.r0+(R.r1-R.r0)*p,.045)}}
-  if(B.crash)hit(E,K.crash,T(0),.7,E.crBus);
+  const cu=song.kit.crashUse||'full';if(B.crash&&(cu==='full'||(cu==='sparse'&&(B.i===0||B.type!=='drop'))||(cu==='none'&&B.i===0&&B.type==='drop'&&B.impact)))hit(E,K.crash,T(0),.7,E.crBus);
   if(B.impact)impact(E,T(0),1);
-  if(B.riser){const nb=B.type==='build'?B.n:1;const last=song.bars[bi+nb-1]||{};riser(E,T(0),(B.riser-(B.type==='build'?(last.cut||0):0))*st,1,['noise','saw','siren'][song.id%3])}
+  if(B.riser){const nb=B.type==='build'?B.n:1;const last=song.bars[bi+nb-1]||{};riser(E,T(0),(B.riser-(B.type==='build'?(last.cut||0):0))*st,1,['noise','saw','siren','tone','reso'][song.id%5])}
   if(B.down)downer(E,T(0),B.down*st,1);
   if(B.revSwell){const rs=K.rev;const s=E.ctx.createBufferSource();s.buffer=rs;const g=E.G(.6);s.connect(g);g.connect(E.crBus);const st0=t0+16*st-rs.duration;if(st0>E.ctx.currentTime)s.start(st0)}
   for(const ev of B.bass){if(ev.s>=end)continue;const pt=song.patches[ev.p];if(pt)bassVoice(E,pt,ev,T(ev.s),Math.min(ev.len,end-ev.s)*st-.004,bpm)}
@@ -997,7 +1042,7 @@ function showSong(s){
   for(const sec of s.secs){const d=document.createElement('div');d.className='seg '+sec.type;d.style.flex=sec.n+' 1 0';d.textContent=sec.n/tot>(narrow?.11:.06)?sec.label.replace(' · switch',''):'';d.title=sec.label+' · '+sec.n+' bars';strip.insertBefore(d,head)}
   const cs=s.snd;const tplN={classic:'Classic',cold:'Cold open',fake:s.secs.some((x,i)=>x.type==='fake'&&(s.secs[i+1]||{}).type==='drop')?'Fake‑out, straight to drop':'Fake‑out drop',triple:'Three drops',melodic:'Long melodic'}[s.tpl];
   const items=[['Structure',tplN],['Drum kit',s.kit.name],['Intro chords',TEXNAME[s.tex.intro.kind]+' · '+CNAME[cs.intro.type]],['Break chords',TEXNAME[s.tex.break.kind]+' · '+CNAME[cs.break.type]],['Lead',LNAME[cs.lead.type]],
-    ['Groove',(s.twerk?'Ass throwing · ':'')+(s.swing>.08?'swung '+Math.round(s.swing*100)+'%':'straight')],['Scale',MODES[s.mode].n],['Build riser',['Noise','Saw','Siren'][s.id%3]]];
+    ['Groove',(s.twerk?'Ass throwing · ':'')+(s.swing>.08?'swung '+Math.round(s.swing*100)+'%':'straight')],['Scale',MODES[s.mode].n],['Build riser',['Noise','Saw','Siren','Tonal','Resonant'][s.id%5]]];
   $('recipe').innerHTML=items.map(([a,b])=>'<div><span>'+esc(a)+'</span><b>'+esc(b)+'</b></div>').join('')+
     '<div class="wide"><span>Bass sounds designed for this track</span><div class="chips" id="pchips">'+s.patches.map((p,i)=>'<em data-i="'+i+'">'+esc(p.name)+'</em>').join('')+'</div></div>';
   $('exp').disabled=false}
@@ -1071,7 +1116,7 @@ async function renderSong(s,onProg){
   feed(bd*2.5);const stepT=bd*2;
   for(let x=stepT;x<total-.1;x+=stepT){const at=x;oc.suspend(at).then(()=>{try{feed(at+bd*2.5)}catch(e){console.error(e);next++}onProg&&onProg(at/total);oc.resume()})}
   return oc.startRendering()}
-window.__forge={live:()=>LE,calibrate,genSong,renderSong,wav,zip,P,makeSong,STY,loudnessOf,PRESETS,genPatch,bassVoice,makeEngine,rngFrom,_dbg:(oc,s)=>{const E=makeEngine(oc,false);for(let i=0;i<s.bars.length;i++)scheduleBar(E,s,i,.05+i*.1,s.bpm)}};
+window.__forge={_kit:(E,s)=>kitFor(E,s),live:()=>LE,calibrate,genSong,renderSong,wav,zip,P,makeSong,STY,loudnessOf,PRESETS,genPatch,bassVoice,makeEngine,rngFrom,_dbg:(oc,s)=>{const E=makeEngine(oc,false);for(let i=0;i<s.bars.length;i++)scheduleBar(E,s,i,.05+i*.1,s.bpm)}};
 async function doExport(){
   const s=shown||song;if(!s)return;const b=$('exp'),pr=$('prog'),bar=pr.firstElementChild;b.disabled=true;pr.style.display='block';$('note').textContent='Rendering '+s.name+'…';
   try{const buf=await renderSong(s,p=>{bar.style.width=(p*100).toFixed(0)+'%';$('note').textContent='Rendering '+s.name+' · '+Math.round(p*100)+'%'});
