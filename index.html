@@ -806,7 +806,7 @@ function makeEngine(ctx,live,shared){
     oin.connect(a1);chain(a2,ap);oin.connect(b1);chain(b2,b3);oin.connect(c1);E.ottD=[];E.ottW=[];
     [ap,b4,c2].forEach((s,i)=>{const dry=G(1),wet=G(0),up=comp(-40,0,10,.003,.09),dn=comp(-14,6,6,.001,.05),wg=G([.8,1.05,1.15][i]);
       chain(s,dry,oout);chain(s,up,dn,wg,wet,oout);E.ottD.push(dry);E.ottW.push(wet)});
-    chain(ins,BQ('highpass',30,.7),bc,mk,oin);chain(oout,bcl,first)}
+    if(window.__noOTT){chain(ins,BQ('highpass',30,.7),bc,mk,bcl,first)}else{chain(ins,BQ('highpass',30,.7),bc,mk,oin);chain(oout,bcl,first)}}
   const pan=(p,dest)=>{const n=ctx.createStereoPanner();n.pan.value=p;n.connect(dest);return n};
   /* DRUM PROCESSING: per-element EQ -> drum bus (EQ, slow-attack glue, tape) + parallel NY compression; snare room */
   const dIn=E.b.drums.i,dbus=G(),dSum=G(1.6);
@@ -902,7 +902,7 @@ function bassVoice(E,pt,ev,t,d,bpm){
   else if(fl.m==='comb'){const dl=E.ctx.createDelay(.1);dl.delayTime.value=Math.max(.003,1/(mtof(ev.n)*fl.k));const fb=E.G(Math.min(.92,fl.fb+P.res*.1));n.connect(dl);dl.connect(fb);fb.connect(dl);
     const mix=E.G(.6);n.connect(mix);dl.connect(mix);const lp=FK(E,'lowpass',fl.lo,fl.q);lp.frequency.setValueCurveAtTime(mapA(v,fl.lo,fl.hi*(.5+wb*.5)),t,d);mix.connect(lp);n=lp}
   else if(fl.m==='notch'){const lp=F(E,'lowpass',fl.hi*(.6+wb*.6),1+P.res*3);const no=FK(E,'notch',fl.lo,fl.q*qm);no.frequency.setValueCurveAtTime(mapA(v,fl.lo,fl.hi),t,d);n.connect(lp);lp.connect(no);n=no}
-  if(pt.comb){const dl=E.ctx.createDelay(.1);dl.delayTime.value=Math.max(.003,1/(mtof(ev.n)*pt.comb.k));const fb=E.G(Math.min(.82,pt.comb.fb+P.res*.08)),mx=E.G(.6),dg=E.G(.8);
+  if(pt.comb&&!window.__noComb){const dl=E.ctx.createDelay(.1);dl.delayTime.value=Math.max(.003,1/(mtof(ev.n)*pt.comb.k));const fb=E.G(Math.min(.82,pt.comb.fb+P.res*.08)),mx=E.G(.6),dg=E.G(.8);
     n.connect(dg);n.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(mx);const cs=E.G(1);dg.connect(cs);mx.connect(cs);n=cs}
   if(ev.bend&&ev.bend.t==='tape'){const lp=F(E,'lowpass',8000);lp.frequency.setValueAtTime(8000,t+d*.2);lp.frequency.exponentialRampToValueAtTime(200,t1);n.connect(lp);n=lp}
   if(pt.post){const s=shaper(E,pt.post[0],pt.post[1]*(.7+ag*.6),'4x');n.connect(s);n=s}
@@ -1090,7 +1090,8 @@ function crossfade(out,inn,T0,D){
   for(const [E,c,l0,l1] of [[out,co,0,-30],[inn,ci,-30,0]]){const g=E.deckG.gain,l=E.lowEQ.gain;g.cancelScheduledValues(Math.max(0,T0-.01));l.cancelScheduledValues(Math.max(0,T0-.01));
     g.setValueCurveAtTime(c,T0,D);l.setValueAtTime(l0,T0);const mid=T0+D/2;l.setValueAtTime(l0,mid);l.linearRampToValueAtTime(l1,mid+Math.min(.6,D/8))}}
 async function startPlay(){
-  AC=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});LE=makeEngine(AC,true);LE2=null;
+  /* a big output buffer gives the audio thread room to ride out heavy moments like the drop */
+  const AX=window.AudioContext||window.webkitAudioContext;try{AC=new AX({latencyHint:0.25})}catch(e){AC=new AX({latencyHint:'playback'})}LE=makeEngine(AC,true);LE2=null;
   AC.resume();if(!song)song=makeSong(null);kitFor(LE,song);playing=true;setUI();await calibrate(song);if(!playing||!AC)return;
   nextT=AC.currentTime+.15;disp=[];plays=[{song,deck:LE,bi:0,end:song.bars.length}];clockBpm=P.dj==='1'?djBpm():song.bpm;
   timer=setInterval(tick,25);tick();setUI()}
@@ -1098,7 +1099,7 @@ function stopPlay(){playing=false;clearInterval(timer);if(AC){AC.close();AC=null
   $('npLabel').textContent='Ready';$('secNow').textContent='—';$('barNow').textContent='—';$('bassNow').textContent='—';drawStatic()}
 function upcoming(){if(!queued){queued=makeSong(song);calibrate(queued);decks().forEach(E=>kitFor(E,queued))}return queued}
 function tick(){
-  if(!playing)return;const look=document.hidden?1.6:.35;
+  if(!playing)return;const look=document.hidden?2:1;
   while(nextT<AC.currentTime+look){
     plays=plays.filter(p=>p.bi<p.end);
     if(!plays.length){
