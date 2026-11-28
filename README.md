@@ -12,6 +12,7 @@ An automatic dubstep generator that runs entirely in the browser. Press play and
 - **Ass throwing mode:** groove-first tracks with syncopated bounce kicks, 808s locked to the kick, claps, hat rolls and dark, sultry harmony.
 - **DJ mode:** pick several styles for one continuous set at a shared tempo. Tracks crossfade over 4, 8 or 16 bars with a bass swap halfway through. Export a whole set of 2 to 30 tracks as WebM (Opus) or WAV.
 - **Camelot wheel:** each new track moves one step round the wheel, or stays in key.
+- **Bass processing:** resonant filters, comb resonators and formant growls with a resonant low-pass body, distortion after the filter, then OTT-style 3-band upward and downward compression on the bass bus. Resonance and OTT have their own controls.
 - **Drum processing:** per-drum EQ, a slow-attack glue compressor, tape saturation, parallel compression and a snare room.
 - **Mastering chain:** subsonic filter, EQ, stereo width with mono bass, 3-band compressor, glue, tape, limiter and ceiling. It has presets, A/B bypass and loudness, peak and gain-reduction meters.
 - **Export:** any track as a 44.1 kHz 16-bit WAV inside a zip, printed through the master chain.

@@ -251,7 +251,7 @@ footer{margin-top:22px;color:var(--mute);font-size:13px}
 /* =============== state =============== */
 const STYLE_IDS=['brostep','riddim','melodic','tearout','classic','drumstep','trap'];
 const P={bpm:150,tempoAuto:'1',aggr:.6,wob:.7,rev:.45,drive:.35,vol:1,drums:.8,bass:.8,sub:.8,chords:.6,lead:.6,vox:.6,fx:.6,
- dPunch:.5,dRoom:.35,dj:'0',djStyles:'brostep,riddim,trap',djXf:'8',djN:6,djFmt:'webm',leadMode:'light',chopsOn:'1',chordsOn:'1',twerk:'0',len:'full',style:'auto',key:'auto',auto:'1',
+ res:.6,ott:.6,dPunch:.5,dRoom:.35,dj:'0',djStyles:'brostep,riddim,trap',djXf:'8',djN:6,djFmt:'webm',leadMode:'light',chopsOn:'1',chordsOn:'1',twerk:'0',len:'full',style:'auto',key:'auto',auto:'1',
  mPreset:'club',mBypass:'0',mLow:1.5,mMid:0,mHigh:1,mMb:.6,mGlue:.55,mTape:.45,mWidth:1.15,mLoud:9,mCeil:-.3};
 const PRESETS={max:{mLow:2,mMid:.5,mHigh:1.5,mMb:.7,mGlue:.7,mTape:.55,mWidth:1.15,mLoud:13,mCeil:-.2},club:{mLow:1.5,mMid:0,mHigh:1,mMb:.6,mGlue:.55,mTape:.45,mWidth:1.15,mLoud:9,mCeil:-.3},stream:{mLow:1,mMid:0,mHigh:.5,mMb:.4,mGlue:.35,mTape:.25,mWidth:1,mLoud:-1,mCeil:-1},
  warm:{mLow:2,mMid:-1,mHigh:-1.5,mMb:.3,mGlue:.55,mTape:.8,mWidth:.9,mLoud:4,mCeil:-.5},bright:{mLow:.5,mMid:.5,mHigh:2.5,mMb:.5,mGlue:.4,mTape:.3,mWidth:1.4,mLoud:5,mCeil:-.3},
@@ -337,6 +337,7 @@ function genPatch(r,kind){
       p.f={m:'comb',k:pick(r,[1,2,.5]),fb:R(.5,.85),lo:R(400,900),hi:R(3000,7000),q:R(.7,3)};p.post=['fold',R(1.5,3.5)];break;
     case '808':p.src=[{t:'sine',m:1,det:0,g:1},{t:'triangle',m:1,det:0,g:.15}];p.pd={r:R(1.8,3),t:R(.03,.07)};p.pre=['tanh',R(1.5,4)];p.f={m:'lp',lo:900,hi:2200,q:.7};p.bus='sub';p.lvl=.85;p.noSub=1;break;
   }
+  if(['fm','formant','neuro','yoi','wob'].includes(kind)&&r()<(kind==='formant'||kind==='fm'?.45:.25))p.comb={k:pick(r,[1,2,.5]),fb:R(.45,.8)};
   p.name=KNAME[kind];return p;
 }
 /* drum kits: every track picks a kick, snare, clap, hat, cymbal and percussion model, each with random tuning */
@@ -779,7 +780,14 @@ function makeEngine(ctx,live,shared){
     n.connect(sc);sc.connect(v);v.connect(E.master);return{i,sc,v}};
   E.b={drums:bus(30),bass:bus(110),sub:bus(25,220),chords:bus(150),lead:bus(220),vox:bus(180),fx:bus(30)};
   {const first=E.b.bass.i;const ins=G();const bc=comp(-20,6,4,.004,.09),mk=G(Math.pow(10,-mkDb(-20,4)/20)*1.6),bcl=ctx.createWaveShaper();bcl.curve=curveOf(E,'tanh',1.4);bcl.oversample='2x';
-    E.bassLev=bc;E.b.bass.i=ins;chain(ins,BQ('highpass',30,.7),bc,mk,bcl,first)}
+    E.bassLev=bc;E.b.bass.i=ins;
+    /* OTT-style 3-band upward + downward compression: pulls the quiet harmonics up and pins the loud ones, the 2010 brostep sheen */
+    const lr2=(t,f)=>{const a=BQ(t,f,.7071),b=BQ(t,f,.7071);a.connect(b);return[a,b]};const oin=G(),oout=G();
+    const [a1,a2]=lr2('lowpass',120),ap=BQ('allpass',2500,.7071),[b1,b2]=lr2('highpass',120),[b3,b4]=lr2('lowpass',2500),[c1,c2]=lr2('highpass',2500);
+    oin.connect(a1);chain(a2,ap);oin.connect(b1);chain(b2,b3);oin.connect(c1);E.ottD=[];E.ottW=[];
+    [ap,b4,c2].forEach((s,i)=>{const dry=G(1),wet=G(0),up=comp(-40,0,10,.003,.09),dn=comp(-14,6,6,.001,.05),wg=G([.8,1.05,1.5][i]);
+      chain(s,dry,oout);chain(s,up,dn,wg,wet,oout);E.ottD.push(dry);E.ottW.push(wet)});
+    chain(ins,BQ('highpass',30,.7),bc,mk,oin);chain(oout,bcl,first)}
   const pan=(p,dest)=>{const n=ctx.createStereoPanner();n.pan.value=p;n.connect(dest);return n};
   /* DRUM PROCESSING: per-element EQ -> drum bus (EQ, slow-attack glue, tape) + parallel NY compression; snare room */
   const dIn=E.b.drums.i,dbus=G(),dSum=G(1.6);
@@ -812,7 +820,7 @@ const clipCache={};function clipCurve(ceilDb){const k=Math.round(ceilDb*20);if(c
   for(let i=0;i<n;i++){const s=(i/(n-1)*2-1)*2,a=Math.abs(s);c[i]=Math.sign(s)*(a<kn?a:kn+(c0-kn)*Math.tanh((a-kn)/(c0-kn)))}return clipCache[k]=c}
 function applyMix(E,now){
   const set=(p,v)=>{if(now)p.value=v;else p.setTargetAtTime(v,E.ctx.currentTime,.05)};
-  if(E.live)set(E.out.gain,P.vol);set(E.dPar.gain,P.dPunch*.7);set(E.roomIn.gain,P.dRoom*.55);set(E.b.drums.v.gain,P.drums*(window.__dg||1));set(E.b.bass.v.gain,P.bass*(window.__bg||1.12));set(E.b.sub.v.gain,P.sub*(window.__sg||1.2));
+  if(E.live)set(E.out.gain,P.vol);if(E.ottD){E.ottD.forEach(g=>set(g.gain,1-P.ott*.5));E.ottW.forEach(g=>set(g.gain,P.ott))}set(E.dPar.gain,P.dPunch*.7);set(E.roomIn.gain,P.dRoom*.55);set(E.b.drums.v.gain,P.drums*(window.__dg||1));set(E.b.bass.v.gain,P.bass*(window.__bg||1.12));set(E.b.sub.v.gain,P.sub*(window.__sg||1.2));
   set(E.b.chords.v.gain,P.chords*.8);set(E.b.lead.v.gain,P.lead*1.25);set(E.b.vox.v.gain,P.vox*1.25);set(E.b.fx.v.gain,P.fx*.9);set(E.rvOut.gain,P.rev*1.1);set(E.dlo.gain,.25+P.rev*.5);
   const M=E.M,mb=P.mMb,bt=[-4-20*mb,-4-22*mb,-4-20*mb],br=1+3*mb;
   set(M.low.gain,P.mLow);set(M.mid.gain,P.mMid);set(M.high.gain,P.mHigh);set(M.width.gain,P.mWidth);
@@ -862,16 +870,20 @@ function bassVoice(E,pt,ev,t,d,bpm){
   let n=src;
   if(pt.am){const a=E.G(1-pt.am.d*.5);const mo=E.ctx.createOscillator();mo.frequency.value=f*pt.am.r;mo.start(t);mo.stop(t1+.03);const md=E.G(pt.am.d*.5);mo.connect(md);md.connect(a.gain);n.connect(a);n=a}
   if(pt.pre){const s=shaper(E,pt.pre[0],pt.pre[1]*(.7+ag*.6),'4x');n.connect(s);n=s}
-  const fl=pt.f;
-  if(fl.m==='lp'||fl.m==='bp'){const b=FK(E,fl.m==='lp'?'lowpass':'bandpass',fl.lo,fl.q*(fl.m==='lp'?(.6+wb*.6):1));b.frequency.setValueCurveAtTime(mapA(v,fl.lo,fl.lo+(fl.hi-fl.lo)*(.35+wb*.65)),t,d);n.connect(b);n=b}
+  const fl=pt.f,qm=.6+P.res*1.4;
+  if(fl.m==='lp'||fl.m==='bp'){const b=FK(E,fl.m==='lp'?'lowpass':'bandpass',fl.lo,fl.q*qm*(fl.m==='lp'?(.6+wb*.6):1));b.frequency.setValueCurveAtTime(mapA(v,fl.lo,fl.lo+(fl.hi-fl.lo)*(.35+wb*.65)),t,d);n.connect(b);n=b}
   else if(fl.m==='formant'){const sum=E.G(1),vs=fl.vow;
-    for(let j=0;j<2;j++){const bp=FK(E,'bandpass',VOW[vs[0]][j],j?fl.q2:fl.q1);const arr=new Float32Array(v.length);
+    for(let j=0;j<2;j++){const bp=FK(E,'bandpass',VOW[vs[0]][j],(j?fl.q2:fl.q1)*(.8+P.res*.5));const arr=new Float32Array(v.length);
       for(let i=0;i<v.length;i++){const x=v[i]*(vs.length-1),a=Math.floor(x),fr=x-a,A=VOW[vs[a]][j],B=VOW[vs[Math.min(a+1,vs.length-1)]][j];arr[i]=A*Math.pow(B/A,fr)}
       bp.frequency.setValueCurveAtTime(arr,t,d);const bg=E.G(j?1.4:1.7);n.connect(bp);bp.connect(bg);bg.connect(sum)}
-    const dry=F(E,'lowpass',500,1),dg=E.G(.3);n.connect(dry);dry.connect(dg);dg.connect(sum);n=sum}
-  else if(fl.m==='comb'){const dl=E.ctx.createDelay(.1);dl.delayTime.value=Math.max(.003,1/(mtof(ev.n)*fl.k));const fb=E.G(fl.fb);n.connect(dl);dl.connect(fb);fb.connect(dl);
+    const dry=F(E,'lowpass',500,1),dg=E.G(.3);n.connect(dry);dry.connect(dg);dg.connect(sum);
+    /* resonant low-pass body under the vowels: the squelch that keeps a talking growl from sounding like a vocoder */
+    const body=FK(E,'lowpass',200,3+9*P.res);body.frequency.setValueCurveAtTime(mapA(v,140,1400+wb*1800),t,d);const bgn=E.G(.55);n.connect(body);body.connect(bgn);bgn.connect(sum);n=sum}
+  else if(fl.m==='comb'){const dl=E.ctx.createDelay(.1);dl.delayTime.value=Math.max(.003,1/(mtof(ev.n)*fl.k));const fb=E.G(Math.min(.92,fl.fb+P.res*.1));n.connect(dl);dl.connect(fb);fb.connect(dl);
     const mix=E.G(.6);n.connect(mix);dl.connect(mix);const lp=FK(E,'lowpass',fl.lo,fl.q);lp.frequency.setValueCurveAtTime(mapA(v,fl.lo,fl.hi*(.5+wb*.5)),t,d);mix.connect(lp);n=lp}
-  else if(fl.m==='notch'){const lp=F(E,'lowpass',fl.hi*(.6+wb*.6),1);const no=FK(E,'notch',fl.lo,fl.q);no.frequency.setValueCurveAtTime(mapA(v,fl.lo,fl.hi),t,d);n.connect(lp);lp.connect(no);n=no}
+  else if(fl.m==='notch'){const lp=F(E,'lowpass',fl.hi*(.6+wb*.6),1+P.res*3);const no=FK(E,'notch',fl.lo,fl.q*qm);no.frequency.setValueCurveAtTime(mapA(v,fl.lo,fl.hi),t,d);n.connect(lp);lp.connect(no);n=no}
+  if(pt.comb){const dl=E.ctx.createDelay(.1);dl.delayTime.value=Math.max(.003,1/(mtof(ev.n)*pt.comb.k));const fb=E.G(Math.min(.9,pt.comb.fb+P.res*.1)),mx=E.G(.65),dg=E.G(.75);
+    n.connect(dg);n.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(mx);const cs=E.G(1);dg.connect(cs);mx.connect(cs);n=cs}
   if(ev.bend&&ev.bend.t==='tape'){const lp=F(E,'lowpass',8000);lp.frequency.setValueAtTime(8000,t+d*.2);lp.frequency.exponentialRampToValueAtTime(200,t1);n.connect(lp);n=lp}
   if(pt.post){const s=shaper(E,pt.post[0],pt.post[1]*(.7+ag*.6),'4x');n.connect(s);n=s}
   if(pt.hp){const h=F(E,'highpass',pt.hp);n.connect(h);n=h}
@@ -1263,7 +1275,7 @@ async function doExportSet(){
   pr.style.display='none';bar.style.width='0';b.disabled=false}
 
 /* =============== controls =============== */
-const SOUND=[['aggr','Aggression'],['wob','Wobble depth'],['dPunch','Drum punch'],['dRoom','Drum room'],['rev','Space'],['bpm','Tempo',130,180,1]];
+const SOUND=[['aggr','Aggression'],['wob','Wobble depth'],['res','Resonance'],['ott','OTT'],['dPunch','Drum punch'],['dRoom','Drum room'],['rev','Space'],['bpm','Tempo',130,180,1]];
 const MIX=[['vol','Monitor vol.'],['drums','Drums'],['bass','Growl bass'],['sub','Sub'],['chords','Chords'],['lead','Lead'],['vox','Vocal chops'],['fx','FX & risers']];
 function slider(host,[k,lab,min=0,max=1,step=.01,fmt]){const id='s_'+k,w=document.createElement('div');w.className='ctl';
   w.innerHTML='<label for="'+id+'">'+lab+'</label><input type="range" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'"><output for="'+id+'"></output>';
