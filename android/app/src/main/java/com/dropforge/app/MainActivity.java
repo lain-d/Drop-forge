@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.PowerManager;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.WindowManager;
@@ -29,6 +30,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private final HashMap<String, OutputStream> outs = new HashMap<>();
     private final HashMap<String, String> where = new HashMap<>();
+    private PowerManager.WakeLock wake;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -73,12 +75,36 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (wake != null && wake.isHeld()) wake.release();
         web.destroy();
         super.onDestroy();
     }
 
     /** The page streams a file in base64 chunks: begin, write, write, ..., finish. */
     class Bridge {
+        /** Performance mode: sustained CPU clocks where supported, high renderer priority, CPU wake lock. Returns what the phone supports. */
+        @JavascriptInterface
+        public String setPerformance(final boolean on) {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            final boolean sustained = Build.VERSION.SDK_INT >= 24 && pm != null && pm.isSustainedPerformanceModeSupported();
+            runOnUiThread(() -> {
+                if (sustained) getWindow().setSustainedPerformanceMode(on);
+                if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !on);
+            });
+            try {
+                if (on) {
+                    if (wake == null && pm != null) {
+                        wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "DropForge:audio");
+                        wake.setReferenceCounted(false);
+                    }
+                    if (wake != null && !wake.isHeld()) wake.acquire();
+                } else if (wake != null && wake.isHeld()) {
+                    wake.release();
+                }
+            } catch (Exception ignored) { }
+            return "{\"sustained\":" + sustained + ",\"priority\":" + (Build.VERSION.SDK_INT >= 26) + ",\"wakeLock\":" + (wake != null && wake.isHeld()) + ",\"sdk\":" + Build.VERSION.SDK_INT + "}";
+        }
+
         @JavascriptInterface
         public String begin(String name, String mime) {
             try {
