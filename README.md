@@ -2,7 +2,7 @@
 
 An automatic dubstep generator that runs entirely in the browser. Press play and it writes, synthesises and plays an endless set of tracks, each with its own style, sound design, drum kit and structure. There are no samples: every sound is generated with the Web Audio API.
 
-**Play it:** https://lain-d.github.io/drop-forge/
+**Play it:** https://lain-d.github.io/Drop-forge/ (once GitHub Pages is switched on in the repo settings)
 
 ## What it does
 
