@@ -520,7 +520,10 @@ const TPL={
  triple:[['intro',[8]],['build',[8]],['drop',[16]],['break',[8]],['build',[4]],['drop',[16],{d2:1}],['build',[2]],['drop',[8,16],{d3:1}],['outro',[4,8]]],
  melodic:[['intro',[16]],['build',[8]],['drop',[16]],['break',[16]],['build',[8]],['drop',[16],{d2:1}],['outro',[8,16]]]};
 function arrange(r,tplName,len){const k={short:.5,full:1,ext:1.5}[len];
-  return TPL[tplName].map(([t,opts,f])=>{let n=pick(r,opts);if(t!=='fake'){n=Math.max(t==='build'&&n<4?n:t==='drop'?8:4,Math.round(n*k/4)*4);if(t==='build'&&opts[0]===2)n=2}return{type:t,n,f:f||{}}})}
+  const out=TPL[tplName].map(([t,opts,f])=>{let n=pick(r,opts);if(t!=='fake'){n=Math.max(t==='build'&&n<4?n:t==='drop'?8:4,Math.round(n*k/4)*4);if(t==='build'&&opts[0]===2)n=2}return{type:t,n,f:f||{}}});
+  /* about half the time the fake-out slams straight into the real drop with no second build */
+  const fi=out.findIndex(x=>x.type==='fake');if(fi>=0&&out[fi+1]&&out[fi+1].type==='build'&&r()<.55)out.splice(fi+1,1);
+  return out}
 
 /* ---- ass throwing mode: bounce grooves, bass locked to the kick with air between hits ---- */
 function twerkGroove(r,mode){const g={k:[],s:[[8,1]],h:[],p:[],cl:[[8,.85]]};
@@ -609,7 +612,12 @@ function genSong(o){
       for(let i=0;i<n;i++){const B={type,label,i,n,bass:[],dr:[]};
         if(i===0){B.impact=1;B.dr=[{s:0,d:'kick',v:1},{s:0,d:'snare',v:1}];B.bass=[{s:0,len:pick(r,[2,3,4]),p:pickW(r,X.pal),n:bassNote(root),div:2,shape:'down',seed:9,sub:true,bend:{t:'dive',a:12,at:.5}}];
           B.chops=[6,8,10,11].map(s=>({s,l:1,n:root+36+snap(pick(r,[0,3,7]),S),v:pick(r,'aoe'),b:0}));B.force=1}
-        else{B.roll={div:.5,v0:.3,v1:.75,r0:.3,r1:.9};B.cut=pick(r,[1,2]);B.riser=16-B.cut}
+        else{const fv=nextType==='drop'?pickW(r,[['roll',2],['silence',1.5],['chop',1.5],['stop',1.5]]):'roll';B.fv=fv;
+          if(fv==='roll'){B.roll={div:.5,v0:.3,v1:.75,r0:.3,r1:.9};B.cut=pick(r,[1,2]);B.riser=16-B.cut}
+          else if(fv==='silence'){B.revSwell=1;B.chops=[{s:0,l:2,n:root+36+snap(pick(r,[0,7]),S),v:'o',b:12}]}
+          else if(fv==='chop'){const st=[0,4,8,10,12,13,14,14.5];B.chops=st.map((s,j)=>({s,l:Math.min(1,(st[j+1]??15)-s)*.9,n:root+24+snap([0,0,3,3,5,7,10,12][j],S),v:pick(r,'aoe'),b:0}));B.cut=1;B.riser=15}
+          else{B.dr=[{s:0,d:'kick',v:1},{s:0,d:'snare',v:.9},{s:3,d:'kick',v:1},{s:3,d:'snare',v:.9},{s:6,d:'kick',v:1},{s:6,d:'snare',v:1}];
+            B.bass=[0,3,6].map((s,j)=>({s,len:1.5,p:pickW(r,X.pal),n:bassNote(root),div:0,shape:'down',seed:j,sub:true}));B.revSwell=1}}
         song.bars.push(B)}
     }else{
       const prog=type==='break'?progB:progA;const sndk=type==='break'?'break':type==='build'?'build':type==='outro'?'outro':'intro';
@@ -987,7 +995,7 @@ function showSong(s){
   const strip=$('strip'),tot=s.bars.length;strip.querySelectorAll('.seg').forEach(e=>e.remove());const head=$('head');
   const narrow=strip.clientWidth<500;
   for(const sec of s.secs){const d=document.createElement('div');d.className='seg '+sec.type;d.style.flex=sec.n+' 1 0';d.textContent=sec.n/tot>(narrow?.11:.06)?sec.label.replace(' · switch',''):'';d.title=sec.label+' · '+sec.n+' bars';strip.insertBefore(d,head)}
-  const cs=s.snd;const tplN={classic:'Classic',cold:'Cold open',fake:'Fake‑out drop',triple:'Three drops',melodic:'Long melodic'}[s.tpl];
+  const cs=s.snd;const tplN={classic:'Classic',cold:'Cold open',fake:s.secs.some((x,i)=>x.type==='fake'&&(s.secs[i+1]||{}).type==='drop')?'Fake‑out, straight to drop':'Fake‑out drop',triple:'Three drops',melodic:'Long melodic'}[s.tpl];
   const items=[['Structure',tplN],['Drum kit',s.kit.name],['Intro chords',TEXNAME[s.tex.intro.kind]+' · '+CNAME[cs.intro.type]],['Break chords',TEXNAME[s.tex.break.kind]+' · '+CNAME[cs.break.type]],['Lead',LNAME[cs.lead.type]],
     ['Groove',(s.twerk?'Ass throwing · ':'')+(s.swing>.08?'swung '+Math.round(s.swing*100)+'%':'straight')],['Scale',MODES[s.mode].n],['Build riser',['Noise','Saw','Siren'][s.id%3]]];
   $('recipe').innerHTML=items.map(([a,b])=>'<div><span>'+esc(a)+'</span><b>'+esc(b)+'</b></div>').join('')+
