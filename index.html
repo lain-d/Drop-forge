@@ -345,7 +345,7 @@ const HATT={metal808:'808 hats',noise:'noise hats',shaker:'shaker',tick:'tick ha
 const PCT={rim:'rim',click:'click',tom:'tom',cowbell:'cowbell',shaker:'shaker',conga:'conga',block:'woodblock',snap:'finger snap'};
 function genKit(r,style,tw){
   const R=Rr(r);
-  const kt=pickW(r,tw?[['boom',3],['punch',2.5],['sub',2],['thud',1],['click',1],['dist',.6]]:style==='riddim'||style==='tearout'?[['dist',3],['punch',2],['thud',1.5],['click',1]]:style==='classic'?[['sub',2],['thud',2],['punch',1.5]]:style==='trap'?[['boom',3],['punch',1.5],['sub',1]]:[['punch',3],['click',1.5],['dist',1.2],['thud',1],['boom',1],['sub',1]]);
+  const kt=pickW(r,tw?[['boom',3],['punch',2.5],['sub',2],['thud',1],['click',1],['dist',.6]]:style==='riddim'||style==='tearout'?[['dist',3],['punch',2],['thud',1.5],['click',1]]:style==='classic'?[['sub',2],['thud',2],['punch',1.5]]:style==='trap'?[['boom',3],['punch',1.5],['sub',1]]:[['punch',4],['click',2],['dist',1.5],['thud',1.5]]);
   const kick={t:kt,f0:R(130,260),f1:R(38,56),pd:R(.012,.04),dec:R(.09,.22),drive:R(1.2,4.5),click:R(.1,.8)};
   if(kt==='punch')Object.assign(kick,{f0:R(180,260),dec:R(.09,.14),drive:R(1.6,2.6),click:R(.3,.6)});
   if(kt==='boom')Object.assign(kick,{f0:R(120,170),f1:R(38,47),dec:R(.3,.6),drive:R(1.3,2),click:R(.1,.35),pd:R(.02,.045)});
@@ -353,6 +353,7 @@ function genKit(r,style,tw){
   if(kt==='click')Object.assign(kick,{click:R(.8,1),dec:R(.08,.12),f0:R(200,280)});
   if(kt==='sub')Object.assign(kick,{click:R(.03,.12),f0:R(90,130),dec:R(.18,.3),drive:R(1.2,1.8)});
   if(kt==='thud')Object.assign(kick,{f0:R(140,200),dec:R(.07,.1),drive:R(2.5,3.5),click:R(.1,.3),pd:R(.008,.015)});
+  if(!tw&&style!=='trap'&&style!=='classic')kick.dec=Math.min(kick.dec,.15);
   const st=pickW(r,tw?[['trap',3],['clap',2.5],['snap',2],['crack',1],['fat',1]]:style==='riddim'||style==='tearout'?[['metal',3],['crack',2],['rim',1],['fat',1]]:style==='classic'?[['fat',2],['clap',2],['rim',1.5],['crack',1]]:[['crack',2],['fat',2],['clap',1.5],['metal',1],['rim',1],['snap',1],['trap',1]]);
   const snare={t:st,body:R(150,290),ba:R(.3,1),nf:R(1300,4500),nq:R(.5,1.5),nd:R(.07,.25),clap:R(0,.5),cf:R(900,1800),metal:0,mf:R(300,700),drive:R(1.3,4),verb:R(.12,.45),snap:0,rim:0};
   if(st==='crack')Object.assign(snare,{nf:R(3000,5500),nd:R(.08,.14),ba:R(.3,.6)});
@@ -811,7 +812,7 @@ const clipCache={};function clipCurve(ceilDb){const k=Math.round(ceilDb*20);if(c
   for(let i=0;i<n;i++){const s=(i/(n-1)*2-1)*2,a=Math.abs(s);c[i]=Math.sign(s)*(a<kn?a:kn+(c0-kn)*Math.tanh((a-kn)/(c0-kn)))}return clipCache[k]=c}
 function applyMix(E,now){
   const set=(p,v)=>{if(now)p.value=v;else p.setTargetAtTime(v,E.ctx.currentTime,.05)};
-  if(E.live)set(E.out.gain,P.vol);set(E.dPar.gain,P.dPunch*.7);set(E.roomIn.gain,P.dRoom*.55);set(E.b.drums.v.gain,P.drums*1.1);set(E.b.bass.v.gain,P.bass*.9);set(E.b.sub.v.gain,P.sub*.95);
+  if(E.live)set(E.out.gain,P.vol);set(E.dPar.gain,P.dPunch*.7);set(E.roomIn.gain,P.dRoom*.55);set(E.b.drums.v.gain,P.drums*(window.__dg||1));set(E.b.bass.v.gain,P.bass*(window.__bg||1.12));set(E.b.sub.v.gain,P.sub*(window.__sg||1.2));
   set(E.b.chords.v.gain,P.chords*.8);set(E.b.lead.v.gain,P.lead*1.25);set(E.b.vox.v.gain,P.vox*1.25);set(E.b.fx.v.gain,P.fx*.9);set(E.rvOut.gain,P.rev*1.1);set(E.dlo.gain,.25+P.rev*.5);
   const M=E.M,mb=P.mMb,bt=[-4-20*mb,-4-22*mb,-4-20*mb],br=1+3*mb;
   set(M.low.gain,P.mLow);set(M.mid.gain,P.mMid);set(M.high.gain,P.mHigh);set(M.width.gain,P.mWidth);
@@ -913,8 +914,8 @@ function renderKit(ctx,K){
       if(tt==='metal808'){for(const f of fr6)x+=((t*f)%1<.5?1:-1);x=hp(bp(x/6*.8+rn()*.25)*1.6)}
       else if(tt==='noise')x=hp(rn())*.9;
       else if(tt==='shaker'){x=bs(rn())*1.6;env*=Math.min(1,t/.007)}
-      else if(tt==='tick'){x=hp(bp(rn()*1.4)+Math.sin(2*Math.PI*8200*t)*.4);env=Math.exp(-t/(dec/(open?3:6)))}
-      else if(tt==='sizzle'){x=hp(rn()*(.6+(Math.random()<.02?3:0)))}
+      else if(tt==='tick'){x=hp(bp(rn()*1.4)+Math.sin(2*Math.PI*8200*t)*.12);env=Math.exp(-t/(dec/(open?3:6)))}
+      else if(tt==='sizzle'){x=hp(rn())*(.8+.2*Math.sin(2*Math.PI*37*t))}
       else{for(const f of jf)x+=Math.sin(2*Math.PI*f*t);x=hp(x*.18*(.6+.4*Math.abs(rn()))+rn()*.35)}
       d[i]=x*(t<.0008?t/.0008:1)*env}});
   const hat=mh(h.cd,0),ohat=mh(h.od,1);
