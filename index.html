@@ -411,7 +411,7 @@ function genProg(r,S,dark){
     if(r()<.2)p=[p[0],p[0],p[2],p[3]];if(p.every(d=>okDeg(S,d)))return p}
   return[0,5,0,6].filter(d=>okDeg(S,d)).concat([0,0,0,0]).slice(0,4);
 }
-const TEXW={intro:[['sustain',1],['gated',1.6],['arp',2.4],['piano',2],['stabs',1.5],['swell',1.3],['pulse',1.3],['drone',1]],
+const TEXW={intro:[['sustain',1.2],['gated',1.6],['arp',2.4],['piano',1.2],['stabs',1.5],['swell',1.3],['pulse',1.3],['drone',1]],
   break:[['sustain',1.3],['piano',2.4],['arp',2],['gated',1.1],['stabs',1.4],['swell',1.6],['pulse',.8]]};
 const TEXSND={sustain:[['pad',2],['choir',1.5],['supersaw',1],['organ',.6],['keys',.8]],gated:[['supersaw',3],['pad',1],['choir',1]],arp:[['pluck',3],['bell',2],['keys',1.5],['piano',1.5]],
   piano:[['piano',3],['keys',1.5]],stabs:[['stab',3],['keys',1.5],['organ',1],['pluck',1]],swell:[['pad',2],['choir',2]],pulse:[['keys',1.5],['supersaw',2],['pluck',1.5],['stab',1]],drone:[['pad',2],['choir',2]]};
@@ -425,7 +425,7 @@ const DARKSND={sustain:[['pad',2],['choir',2],['keys',1.5]],gated:[['pad',2],['c
   stabs:[['stab',2],['keys',2],['organ',1]],swell:[['pad',2],['choir',2]],pulse:[['keys',2],['stab',1.5]],drone:[['pad',2],['choir',2]]};
 function genTex(r,role,style,avoid,dark){
   const R=Rr(r);let w=TEXW[role].filter(x=>x[0]!==avoid);if(dark)w=w.map(([k,v])=>[k,v*DARKTEX[k]]);
-  if(style==='classic')w=w.map(([k,v])=>[k,k==='stabs'?v*4:v]);if(style==='melodic')w=w.map(([k,v])=>[k,k==='piano'||k==='arp'||k==='swell'?v*2:v]);
+  if(style==='classic')w=w.map(([k,v])=>[k,k==='stabs'?v*4:v]);if(style==='melodic')w=w.map(([k,v])=>[k,k==='arp'||k==='swell'?v*2:k==='piano'?v*1.4:v]);
   if(style==='riddim'||style==='tearout')w=w.map(([k,v])=>[k,k==='drone'||k==='gated'||k==='pulse'?v*1.8:v]);
   const kind=pickW(r,w);const t={kind,snd:genChordSnd(r,pickW(r,(dark?DARKSND:TEXSND)[kind])),harm:pickW(r,dark?[['bar',3],['two',2.5]]:[['bar',4],['two',1.5],['half',1.2]]),reg:pickW(r,dark?[[0,3],[-12,1.5]]:[[0,3],[12,1.2],[-12,.6]]),
     rate:pickW(r,[[1,2],[2,3],[4/3,1.2],[3,1]]),pat:genArpPat(r),build:pickW(r,[['full',3],['thin',2],['filter',2]])};
@@ -664,6 +664,11 @@ function genSong(o){
         song.bars.push(B)}
     }else{
       const prog=type==='break'?progB:progA;const sndk=type==='break'?'break':type==='build'?'build':type==='outro'?'outro':'intro';
+      const OPW={brostep:[['pad',1.2],['beat',2],['perc',1.5],['teaser',2.5],['chops',2],['impact',1.2],['sub',.8]],riddim:[['pad',1],['beat',1.5],['perc',1.5],['teaser',2.5],['sub',2],['impact',1]],
+        melodic:[['pad',2.5],['beat',1.2],['perc',1.5],['chops',2.5],['impact',1],['teaser',.8]],tearout:[['teaser',3],['impact',2],['beat',1.5],['perc',1],['sub',1]],
+        classic:[['sub',2.5],['perc',2.5],['beat',1.5],['pad',1.2],['teaser',1]],drumstep:[['beat',3],['perc',1.5],['teaser',1.5],['impact',1],['pad',1]],trap:[['perc',2],['chops',2.5],['beat',1.5],['teaser',1.5],['sub',1.2],['impact',1]]};
+      const op=type==='intro'&&!TW?pickW(r,OPW[style]):null,opG=op==='beat'||op==='perc'?grooveFor(r,style,style==='drumstep'?'dnb':null):null,opP=Math.floor(r()*patches.length),opK=Math.max(1,Math.round(n/4));
+      if(op)song.opener=op;
       const twG=TW?twerkGroove(r):null,twSway=TW&&type==='break'&&r()<.35,twDrone=TW&&r()<.4,twLead=TW&&type==='intro'?pick(r,[1,2]):0,i8=patches.findIndex(p=>p.kind==='808');
       const motifOff=Math.floor(r()*2)*2;const bv=pickW(r,[['roll',4],['kickroll',2],['half',1.5],['chops',style==='brostep'||style==='melodic'||style==='trap'?2:.5]]);
       const tx=type==='intro'?tex.intro:type==='break'?tex.break:type==='outro'?tex.outro:null;
@@ -676,7 +681,18 @@ function genSong(o){
           if(n>=8&&i>=n/2){const hp=pickW(r,[['off',2],['8',1],['sparse',1]]);for(const h of hatsPat(r,hp))B.dr.push({s:h[0],d:h[2]?'ohat':'hat',v:h[1]*.8})}
           if(i>=n/2){if(snd.arp&&r()<.7){B.lead=arpNotes(ch,pick(r,[1,2]));B.leadTier=2}else{B.lead=leadNotes(i,motifOff);B.leadTier=2}}
           if(i===0)B.crash=1;
-          if(nextType==='drop'&&i>=n-2){B.roll={div:i===n-1?.5:1,v0:.25,v1:.6,r0:0,r1:.6};if(i===n-1)B.cut=2;if(i===n-2)B.riser=32-2}}
+          if(nextType==='drop'&&i>=n-2){B.roll={div:i===n-1?.5:1,v0:.25,v1:.6,r0:0,r1:.6};if(i===n-1)B.cut=2;if(i===n-2)B.riser=32-2}
+          /* how this track opens: each one picks its own entrance */
+          if(op==='beat'){const H=B.dr.filter(d=>d.d==='hat'||d.d==='ohat');B.dr=[];applyGroove(B,opG,r,i%2===1);B.dr.forEach(d=>d.v*=i<opK?.45:.65);if(i<opK)B.dr=B.dr.filter(d=>d.d!=='kick'||d.s===0)}
+          else if(op==='perc'){B.dr=[];applyGroove(B,opG,r,false);B.dr=B.dr.filter(d=>d.d==='hat'||d.d==='ohat'||d.d==='perc'||(i>=n/2&&d.d==='kick'));B.dr.forEach(d=>d.v*=.7);
+            if(i<opK)B.parts=B.parts.map(p=>({...p,v:(p.v||1)*.5}))}
+          else if(op==='teaser'){if(i>=Math.min(1,n-1))B.bass=[{s:0,len:pick(r,[2,3]),p:opP,n:bassNote(root),div:pick(r,[2,3,4]),shape:'down',seed:i,sub:true,soft:1},
+              ...(i%2===1?[{s:pick(r,[10,12]),len:2,p:opP,n:bassNote(root+snap(pick(r,[0,3,7]),S)),div:4,shape:'sine',seed:i+50,sub:true,soft:1}]:[])];
+            if(i>=n/2)B.dr.push({s:0,d:'kick',v:.6},{s:8,d:'snare',v:.45})}
+          else if(op==='chops'){if(i<n/2){B.parts=B.parts.filter(p=>p.n.length<3).map(p=>({...p,v:(p.v||1)*.4}));B.lead=null}B.chops=genChopsBar(r,ch,root,i<n/2?.6:.4,false)}
+          else if(op==='sub'){B.parts=i<opK?[{n:[ch[0]-12,ch[0]-5],hits:[[0,16]],snd:'introd',v:.5}]:B.parts;
+            B.bass=[0,6,8,14].filter((s,j)=>j===0||r()<.55).map((s,j)=>({s,len:s===0?4:2,p:opP,n:bassNote(root+snap(sc(S,prog[i%4]),S)),div:0,shape:'sine',seed:j,sub:true,subOnly:1,soft:1}))}
+          else if(op==='impact'&&i===0){B.impact=1;B.down=16;B.parts=B.parts.map(p=>({...p,hits:p.hits.filter(h=>h[0]>=4)})).filter(p=>p.hits.length)}}
         if(type==='build'){const p=i/n,q=(i+1)/n;B.open=.35+.6*p;B.chv=.55+.15*p;
           if(bv==='kickroll'){const div=p<.5?4:p<.75?2:1;for(let s=0;s<16;s+=div)B.dr.push({s,d:'kick',v:.45+.4*p})}
           else if(bv==='half'&&p<.5){B.dr.push({s:0,d:'kick',v:.75},{s:8,d:'snare',v:.6});for(let s=2;s<16;s+=4)B.dr.push({s,d:'hat',v:.35})}
@@ -860,6 +876,7 @@ function pitchAuto(pr,f,ev,t,d,from,pd,fl=0){
 }
 function bassVoice(E,pt,ev,t,d,bpm){
   if(d<.015)return;
+  if(ev.subOnly){let nn=ev.n;while(nn>40)nn-=12;const s=E.ctx.createOscillator();s.type='sine';s.frequency.setValueAtTime(mtof(nn),t);s.start(t);s.stop(t+d+.03);const g=envG(E,t,t+d,.75,.006,.05);s.connect(g);g.connect(E.b.sub.i);return}
   const t1=t+d,ag=P.aggr,wb=P.wob,oct=pt.oct||0;let sn=ev.n;while(sn>40)sn-=12;const pfl=Math.min(1,31/mtof(sn));
   const f=mtof(ev.n+oct),from=ev.g!=null?mtof(ev.g+oct):0;
   const hz=pt.sweep?0:(ev.div?ev.div*bpm/60*(pt.rate||1):0);
@@ -1113,7 +1130,8 @@ function showSong(s){
   const narrow=strip.clientWidth<500;
   for(const sec of s.secs){const d=document.createElement('div');d.className='seg '+sec.type;d.style.flex=sec.n+' 1 0';d.textContent=sec.n/tot>(narrow?.11:.06)?sec.label.replace(' · switch',''):'';d.title=sec.label+' · '+sec.n+' bars';strip.insertBefore(d,head)}
   const cs=s.snd;const tplN={classic:'Classic',cold:'Cold open',fake:s.secs.some((x,i)=>x.type==='fake'&&(s.secs[i+1]||{}).type==='drop')?'Fake‑out, straight to drop':'Fake‑out drop',triple:'Three drops',melodic:'Long melodic'}[s.tpl];
-  const items=[['Structure',tplN],['Drum kit',s.kit.name],['Intro chords',TEXNAME[s.tex.intro.kind]+' · '+CNAME[cs.intro.type]],['Break chords',TEXNAME[s.tex.break.kind]+' · '+CNAME[cs.break.type]],['Lead',LNAME[cs.lead.type]],
+  const OPN={pad:'Chords alone',beat:'Beat from bar 1',perc:'Percussion first',teaser:'Bass teaser',chops:'Vocal chop hook',sub:'Sub pulse',impact:'Impact'};
+  const items=[['Structure',tplN],['Opening',s.twerk?'Groove first':OPN[s.opener]||'Chords alone'],['Drum kit',s.kit.name],['Intro chords',TEXNAME[s.tex.intro.kind]+' · '+CNAME[cs.intro.type]],['Break chords',TEXNAME[s.tex.break.kind]+' · '+CNAME[cs.break.type]],['Lead',LNAME[cs.lead.type]],
     ['Groove',(s.twerk?'Ass throwing · ':'')+(s.swing>.08?'swung '+Math.round(s.swing*100)+'%':'straight')],['Scale',MODES[s.mode].n],['Build riser',['Noise','Saw','Siren','Tonal','Resonant'][s.id%5]]];
   $('recipe').innerHTML=items.map(([a,b])=>'<div><span>'+esc(a)+'</span><b>'+esc(b)+'</b></div>').join('')+
     '<div class="wide"><span>Bass sounds designed for this track</span><div class="chips" id="pchips">'+s.patches.map((p,i)=>'<em data-i="'+i+'">'+esc(p.name)+'</em>').join('')+'</div></div>';
