@@ -1,0 +1,6 @@
+android/app/build/
+android/build/
+android/.gradle/
+android/app/src/main/assets/
+android/release.keystore
+*.keystore

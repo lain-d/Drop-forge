@@ -1,0 +1,40 @@
+plugins {
+    id 'com.android.application'
+}
+
+def versionNum = (System.getenv('VERSION_CODE') ?: '1') as int
+def ksFile = file('../release.keystore')
+
+android {
+    namespace 'com.dropforge.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.dropforge.app'
+        minSdk 24
+        targetSdk 34
+        versionCode versionNum
+        versionName "1.0.${versionNum}"
+    }
+
+    signingConfigs {
+        release {
+            storeFile ksFile
+            storePassword System.getenv('KS_PASS') ?: 'dropforge'
+            keyAlias System.getenv('KS_ALIAS') ?: 'dropforge'
+            keyPassword System.getenv('KS_PASS') ?: 'dropforge'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

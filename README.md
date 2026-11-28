@@ -17,6 +17,14 @@ An automatic dubstep generator that runs entirely in the browser. Press play and
 - **Mastering chain:** subsonic filter, EQ, stereo width with mono bass, 3-band compressor, glue, tape, limiter and ceiling. It has presets, A/B bypass and loudness, peak and gain-reduction meters.
 - **Export:** any track as a 44.1 kHz 16-bit WAV inside a zip, printed through the master chain.
 
+## Android app
+
+Every push to `main` builds an APK with GitHub Actions and publishes it on the [Releases page](https://github.com/lain-d/Drop-forge/releases/latest). Download `DropForge.apk` on your phone and open it. It runs offline, and exports are saved to Downloads/Drop Forge.
+
+The `android/` folder holds a small WebView wrapper: the build copies `index.html` and the fonts into the app's assets.
+
+**Signing:** to make newer builds install over older ones, add a keystore as the repository secrets `ANDROID_KEYSTORE` (base64 of the file) and `ANDROID_KEYSTORE_PASSWORD`, with the key alias `dropforge`. Without them, each build is signed with a one-off key, so you need to uninstall the old app before installing a newer build.
+
 ## Running it
 
 It's a single self-contained `index.html` with no build step and no dependencies. Open it in a browser, or serve the folder with any static web server.

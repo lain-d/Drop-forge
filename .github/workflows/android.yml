@@ -1,0 +1,72 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Bundle the web app into the APK assets
+        run: python3 android/prepare_assets.py index.html android/app/src/main/assets
+
+      - name: Signing key
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
+            echo "$KS_B64" | base64 -d > android/release.keystore
+            echo "KS_PASS=$KS_PASS" >> "$GITHUB_ENV"
+            echo "SIGNING=stable" >> "$GITHUB_ENV"
+          else
+            # No key stored in the repo secrets: sign this build with a fresh one-off key.
+            KS_PASS=$(openssl rand -hex 16)
+            keytool -genkeypair -keystore android/release.keystore -storepass "$KS_PASS" -keypass "$KS_PASS" \
+              -alias dropforge -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Drop Forge"
+            echo "::add-mask::$KS_PASS"
+            echo "KS_PASS=$KS_PASS" >> "$GITHUB_ENV"
+            echo "SIGNING=one-off" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: gradle -p android assembleRelease --no-daemon --stacktrace
+
+      - name: Collect APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk DropForge.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DropForge-apk
+          path: DropForge.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v1.0.${{ github.run_number }}
+          name: Drop Forge for Android 1.0.${{ github.run_number }}
+          make_latest: true
+          files: DropForge.apk
+          body: |
+            Download **DropForge.apk** below and open it on your Android phone (allow installs from your browser or file manager when asked).
+            Exports are saved to Downloads/Drop Forge.
+            ${{ env.SIGNING == 'one-off' && 'This build is signed with a one-off key, so to install a newer build, uninstall the old one first.' || 'Signed with the project key: newer builds install over older ones.' }}

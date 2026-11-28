@@ -1186,7 +1186,14 @@ requestAnimationFrame(frame);
 let dl=null;
 (async()=>{try{if(window.claude&&window.claude.use)dl=await window.claude.use('downloads')}catch(e){dl=null}
   if(shown)$('exp').disabled=false})();
-function saveBlob(name,blob){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+async function saveBlob(name,blob){
+  const A=window.DropForgeAndroid;
+  if(A){/* Android app: stream the file to Downloads/Drop Forge in 1 MB base64 chunks */
+    const mime=name.endsWith('.zip')?'application/zip':name.endsWith('.webm')?'audio/webm':'application/octet-stream',id=A.begin(name,mime);if(!id)throw new Error('could not create the file');
+    const CH=1<<20;for(let o=0;o<blob.size;o+=CH){const b=new Uint8Array(await blob.slice(o,o+CH).arrayBuffer());let s='';for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode.apply(null,b.subarray(i,i+32768));
+      if(!A.write(id,btoa(s)))throw new Error('write failed')}
+    return A.finish(id)||'Downloads'}
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return ''}
 function wav(buf){const n=buf.length,sr=buf.sampleRate,L=buf.getChannelData(0),R=buf.getChannelData(1);let pk=0;for(let i=0;i<n;i++){const a=Math.abs(L[i]),b=Math.abs(R[i]);if(a>pk)pk=a;if(b>pk)pk=b}
   const sc=pk>.98?.98/pk:1;const ab=new ArrayBuffer(44+n*4),v=new DataView(ab),ws=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
   ws(0,'RIFF');v.setUint32(4,36+n*4,true);ws(8,'WAVE');ws(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,sr,true);v.setUint32(28,sr*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,n*4,true);
@@ -1214,7 +1221,7 @@ async function doExport(){
     const base=s.name.replace(/[^A-Za-z0-9]+/g,'-')+'-'+s.styleName.replace(/[^A-Za-z0-9]+/g,'-')+'-'+s.cam+'A-'+s.bpm+'bpm';
     const lu=loudnessOf(buf);let pk=0;for(const c of [0,1])for(const v of buf.getChannelData(c))pk=Math.max(pk,Math.abs(v));
     const blob=zip(base+'.wav',wav(buf));
-    try{if(dl)await dl.save({filename:base+'.zip',data:blob});else saveBlob(base+'.zip',blob);$('note').textContent='Saved '+base+'.zip · '+lu.toFixed(1)+' LUFS · peak '+(20*Math.log10(pk)).toFixed(1)+' dB'}
+    try{let w='';if(dl)await dl.save({filename:base+'.zip',data:blob});else w=await saveBlob(base+'.zip',blob);$('note').textContent='Saved '+(w||base+'.zip')+' · '+lu.toFixed(1)+' LUFS · peak '+(20*Math.log10(pk)).toFixed(1)+' dB'}
     catch(e){$('note').textContent=e&&e.code==='declined'?'Save cancelled.':'Could not save: '+((e&&e.message)||e)}}
   catch(e){$('note').textContent='Render failed: '+(e&&e.message||e)}
   pr.style.display='none';bar.style.width='0';b.disabled=false}
@@ -1290,8 +1297,8 @@ async function doExportSet(){
   try{const r=await renderSet({n:+P.djN,fmt},p=>{p=Math.max(0,Math.min(1,p));bar.style.width=(p*100).toFixed(1)+'%';const el=(performance.now()-t0)/1000,eta=p>.03?el/p-el:0;
       nt.textContent='Rendering set · '+Math.round(p*100)+'%'+(eta?' · about '+Math.ceil(eta/60)+' min left':'')});
     nt.textContent='Saving…';const fn=r.name+'.'+r.ext;
-    try{if(dl)await dl.save({filename:fn,data:r.blob});else saveBlob(fn,r.blob);
-      nt.textContent='Saved '+fn+' · '+r.songs.length+' tracks, '+Math.floor(r.secs/60)+':'+String(Math.round(r.secs%60)).padStart(2,'0')+' · '+(r.blob.size/1048576).toFixed(0)+' MB'}
+    try{let w='';if(dl)await dl.save({filename:fn,data:r.blob});else w=await saveBlob(fn,r.blob);
+      nt.textContent='Saved '+(w||fn)+' · '+r.songs.length+' tracks, '+Math.floor(r.secs/60)+':'+String(Math.round(r.secs%60)).padStart(2,'0')+' · '+(r.blob.size/1048576).toFixed(0)+' MB'}
     catch(e){nt.textContent=e&&e.code==='declined'?'Save cancelled.':'Could not save: '+((e&&e.message)||e)}}
   catch(e){nt.textContent='Set render failed: '+((e&&e.message)||e)}
   pr.style.display='none';bar.style.width='0';b.disabled=false}
