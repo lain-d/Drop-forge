@@ -692,10 +692,19 @@ function genSong(o){
         if(style==='riddim'||swMode==='riddim'&&sw){B2=mutateBar(r,A,XX)}
         const C=GB(co(3));
         const ph=[A,B2,mutateBar(r,A,XX),C];phrases.push(ph.map(x=>({ev:x,X:XX,c,sw})),ph.map((x,i)=>({ev:i===0?x:mutateBar(r,x,XX),X:XX,c,sw})))}
+      /* high answers: now and then a contrasting bass sound replies an octave up (call and response), or the last bar of an 8 jumps up an octave */
+      let hiP=-1,hiMode='none';
+      if(r()<({brostep:.6,tearout:.55,drumstep:.45,trap:.45,classic:.35,melodic:.35,riddim:.2}[style]??.4)*(TW?.5:1)){
+        const cand=patches.map((p,i)=>i).filter(i=>i!==lead&&['formant','yoi','fm','wob','neuro','metal','screech','square'].includes(patches[i].kind));
+        if(cand.length)hiP=pick(r,cand);else{const np=genPatch(r,pick(r,['formant','yoi','fm']));if(patches.some(p=>p.name===np.name))np.name+=' II';patches.push(np);hiP=patches.length-1}
+        hiMode=pickW(r,[['answer',3],['lastbar',1.5],['both',1]])}
+      const hiUp=(e,pi)=>{const up=(patches[pi].oct||0)>=12?0:12;return{...e,p:pi,n:e.n+up,g:e.g!=null?e.g+up:e.g,hv:.8,div:patches[pi].kind==='laser'||patches[pi].kind==='808'?0:e.div}};
       const fills=TW?[['chop',3],['silence',2.5],['dive',2],['stutter',1.5]]:ST.fills;
       for(let i=0;i<n;i++){const ph=phrases[Math.floor(i/4)][i%4];const sw=ph.sw;
         const B={type,label,i,n,bass:ph.ev,drm:sw&&swMode!=='none'?swMode:base};
         applyGroove(B,sw?g2:g1,r,i%2===1);
+        if(hiP>=0&&(hiMode==='answer'||hiMode==='both')&&i%4===1)B.bass=B.bass.map(e=>e.s>=8?hiUp(e,hiP):e);
+        if(hiP>=0&&(hiMode==='lastbar'||hiMode==='both')&&i%8===7)B.bass=B.bass.map(e=>hiUp(e,e.p));
         if(i%4===3){const fk=pickW(r,fills);B.bass=bassFill(r,B.bass,ph.X,fk,B);drumFill(r,B,style);if(B.tape)B.dr=B.dr.filter(d=>d.s<B.tape)}
         if(i===0){B.crash=1;B.impact=f.cold?0:1;if(f.cold)B.crash=1}
         if(i===swAt&&i>0){B.crash=1;B.impact=1}
@@ -954,7 +963,7 @@ function bassVoice(E,pt,ev,t,d,bpm){
   const hz=pt.sweep?0:(ev.div?ev.div*bpm/60*(pt.rate||1):0);
   const v=lfoArr(d,hz,ev.shape,ev.seed);
   const dest=pt.bus==='sub'?E.b.sub.i:E.b.bass.i;
-  const out=envG(E,t,t1,pt.lvl*(pt.norm||1)*(ev.soft?.5:1),.003,.012);out.connect(dest);
+  const out=envG(E,t,t1,pt.lvl*(pt.norm||1)*(ev.soft?.5:1)*(ev.hv||1),.003,.012);out.connect(dest);
   const src=E.G(1);const oscs=[];
   const uni=pt.src.length<3&&pt.kind!=='808'&&pt.kind!=='laser';
   for(const o of pt.src)for(const u of uni?[-1,1]:[0]){const x=E.ctx.createOscillator();x.type=o.t;x.detune.value=(o.det||0)+u*(pt.kind==='screech'?9:7);pitchAuto(x.frequency,f*o.m,ev,t,d,from&&from*o.m,pt.pd,pfl);x.start(t);x.stop(t1+.03);const g=E.G(o.g*(uni?.62:1));x.connect(g);g.connect(src);oscs.push(x)}
