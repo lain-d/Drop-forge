@@ -229,6 +229,7 @@ body.hit .cab{animation:flash .5s ease-out}
     <div><p class="label">Visualizer</p><div class="seg-ctl" data-k="vis"><button data-v="full">Full</button><button data-v="light">Light</button><button data-v="off">Off</button></div>
       <p class="hint">Light and Off free up processing for the audio.</p></div>
     <div><p class="label">Playback</p><div class="seg-ctl" data-k="eng"><button data-v="auto">Auto</button><button data-v="ahead">Render ahead</button><button data-v="live">Live</button></div>
+      <p class="hint" id="raStat" aria-live="off"></p>
       <p class="hint">Render ahead plays finished audio, so heavy parts can't stutter. Control changes take a few seconds to be heard. Auto uses it in the Android app. Applies on the next Play.</p></div>
     <div><p class="label">Audio buffer</p><div class="seg-ctl" data-k="buf"><button data-v="normal">Normal</button><button data-v="large">Large</button></div>
       <p class="hint">Large is steadier but controls respond a little later. Applies on the next Play.</p></div>
@@ -1198,7 +1199,7 @@ const raTAt=j=>j<plan.length?plan[j].t:PS.t;
 /* a chunk may only start or end at least two bars clear of a crossfade, so every chunk has clean pre-roll for reverb and delay tails */
 const raSafe=j=>!(plan[j-1]&&plan[j-1].inXf)&&!(plan[j-2]&&plan[j-2].inXf);
 function raNextChunk(){const a=RA.cut;raEnsure(a+1);if(a>=plan.length)return null;
-  let z=a+[2,2,4,8][Math.min(3,RA.stage)];RA.stage++;raEnsure(z+1);z=Math.min(z,plan.length);while(z<plan.length&&!raSafe(z)){z++;raEnsure(z+1)}
+  let z=a+[2,2,4,8,12][Math.min(4,RA.stage)];RA.stage++;raEnsure(z+1);z=Math.min(z,plan.length);while(z<plan.length&&!raSafe(z)){z++;raEnsure(z+1)}
   const rw=RA.rw;RA.rw=null;return{a,z,pre:Math.min(2,a),last:z>=plan.length&&PS.ended,rw}}
 async function raRender(ch,gen){
   const {a,z,pre,last}=ch,w0=a-pre,sr=AC.sampleRate,L=.05,T0=plan[w0].t,endT=plan[z-1].t+plan[z-1].d,dur=endT-T0+L+(last?3.5:.15);
@@ -1222,7 +1223,7 @@ function raSchedule(ch,r){
   let off=r.off;
   if(at<now+.03&&ch.rw==='soft'){/* a re-render for a control change came in late: join it at the next bar line so the beat never moves */
     for(let j=ch.a+1;j<ch.z;j++){const tj=RA.t0+plan[j].t;if(tj>=now+.05){off+=plan[j].t-plan[ch.a].t;at=tj;break}}}
-  if(at<now+.03){const lag=now+.12-at;RA.t0+=lag;at+=lag;RA.late++;
+  if(at<now+.03){const lag=now+.12-at;RA.t0+=lag;at+=lag;RA.late++;RA.stalls.render++;
     if(RA.late>1)$('note').textContent='Rendering fell behind on this device. If it keeps happening, set Playback to Live under Performance.'}
   for(const s of RA.srcs){if(s.end<=at)continue;if(s.at>=at){try{s.src.stop()}catch(e){}s.end=0;continue}
     s.g.gain.setValueAtTime(1,at);s.g.gain.linearRampToValueAtTime(0,at+.05);try{s.src.stop(at+.06)}catch(e){}s.end=at+.06}
@@ -1236,7 +1237,8 @@ function raSchedule(ch,r){
 function raKick(){
   if(!RA.on||!playing||RA.done||RA.ended)return;
   for(;;){const ahead=(RA.t0==null?0:RA.t0+raTAt(RA.cut)-AC.currentTime);
-    if(ahead>=RA.AHEAD||RA.busy>=(RA.urgent?1:ahead<8?2:1))break;
+    /* render several chunks at once on multi-core phones while the buffer is low */
+    if(ahead>=RA.AHEAD||RA.busy>=(RA.urgent?1:ahead<RA.AHEAD*.6?RA.par:1))break;
     const ch=raNextChunk();if(!ch){RA.ended=true;break}RA.cut=ch.z;RA.busy++;const gen=RA.gen;
     raRender(ch,gen).then(r=>{if(gen!==RA.gen||!playing)return;RA.ready.set(ch.a,[ch,r]);
       RA.urgent=false;while(RA.ready.has(RA.next)){const [c2,r2]=RA.ready.get(RA.next);RA.ready.delete(RA.next);raSchedule(c2,r2);RA.next=c2.z}
@@ -1277,8 +1279,14 @@ async function raStart(){
   RA.kan=AC.createAnalyser();RA.kan.fftSize=2048;RA.bus.connect(k1);k1.connect(k2);k2.connect(RA.kan);RA.M={lim:{reduction:0},glue:{reduction:0}};
   AC.resume();if(!song)song=makeSong(null);playing=true;setUI();$('npLabel').textContent='Rendering…';await calibrate(song);if(!playing||!AC)return;
   plan=[];PS={plays:[{song,dk:0,bi:0,end:song.bars.length}],clock:P.dj==='1'?djBpm():song.bpm,t:0,ended:false,song,gs:{g:[1,0],l:[0,0]},xfLeft:0,pend:[]};
-  Object.assign(RA,{future:[],cut:0,next:0,gen:RA.gen+1,busy:0,ready:new Map(),stage:0,srcs:[],t0:null,done:false,ended:false,late:0,AHEAD:20});
-  disp=[];clockBpm=PS.clock;RA.w0=performance.now();timer=setInterval(raKick,250);raKick();setUI();andPlay()}
+  Object.assign(RA,{future:[],cut:0,next:0,gen:RA.gen+1,busy:0,ready:new Map(),stage:0,srcs:[],t0:null,done:false,ended:false,late:0,AHEAD:45,par:Math.max(2,Math.min(3,(navigator.hardwareConcurrency||2)-1)),stalls:{render:0,sys:0}});
+  disp=[];clockBpm=PS.clock;RA.w0=performance.now();timer=setInterval(raKick,250);raKick();raWake();setUI();andPlay();
+  /* the system can pause audio (a notification, another app): resume straight away */
+  const ac=AC;ac.onstatechange=()=>{if(playing&&RA.on&&AC===ac&&ac.state!=='running'&&ac.state!=='closed'){RA.stalls.sys++;ac.resume()}}}
+/* a wake-up driven by the audio clock: page timers get throttled when the screen is off, audio events don't */
+function raWake(){if(!RA.on||!playing||!AC)return;try{const c=AC.createConstantSource(),g=AC.createGain();g.gain.value=0;c.connect(g);g.connect(AC.destination);
+  c.onended=()=>{try{c.disconnect();g.disconnect()}catch(e){}raKick();raWake()};const t=AC.currentTime;c.start(t);c.stop(t+.5)}catch(e){}}
+const raAhead=()=>RA.on&&RA.t0!=null&&AC?RA.t0+(RA.next<plan.length?plan[RA.next].t:raTAt(RA.next))-AC.currentTime:0;
 
 /* =============== live player (one deck normally; two decks crossfading in DJ mode) =============== */
 let AC=null,LE=null,LE2=null,playing=false,song=null,queued=null,plays=[],nextT=0,timer=null,disp=[],shown=null,clockBpm=150;
@@ -1409,7 +1417,8 @@ function loudnessOf(buf){const sr=buf.sampleRate,chs=[0,1].map(c=>{const x=buf.g
   const L=z=>-.691+10*Math.log10(z+1e-12);let g=bl.filter(z=>L(z)>-70);if(!g.length)return-70;const rel=L(g.reduce((a,z)=>a+z,0)/g.length)-10;g=g.filter(z=>L(z)>rel);return L(g.reduce((a,z)=>a+z,0)/g.length)}
 let lastDraw=0;function LEv(){return LE}
 function frame(ts){
-  const vgap=P.vis==='off'?250:P.vis==='light'?42:0,doDraw=ts-lastDraw>=vgap;if(doDraw)lastDraw=ts;
+  /* when the render-ahead buffer is low, draw less to leave the CPU to the renderer */
+  const low=RA.on&&RA.t0!=null&&raAhead()<12,vgap=P.vis==='off'?250:P.vis==='light'||low?(low?120:42):0,doDraw=ts-lastDraw>=vgap;if(doDraw)lastDraw=ts;
   if(playing&&AC&&doDraw){const now=AC.currentTime;while(disp.length>1&&disp[1].t<=now)disp.shift();const d=disp[0];
     if(d&&d.t<=now){if(d.song!==shown)showSong(d.song);$('npLabel').textContent='Now playing';if(P.auto==='1'&&!queued)upcoming();
       const into=Math.min(1,(now-d.t)/d.bd),B=d.song.bars[d.bi];
@@ -1420,6 +1429,7 @@ function frame(ts){
       $('bassNow').textContent=pt?pt.name:B.type==='drop'?'—':'Off';const pi=ev?ev.p:-1;
       if(pi!==lastPI){lastPI=pi;document.querySelectorAll('#pchips em').forEach(e=>e.classList.toggle('on',+e.dataset.i===pi))}
       const up=RA.on?raUpNext(d.song):queued;$('upNext').textContent=d.mix?(d.mix.incoming?'Mixing in: ':'Mixing out: ')+d.mix.other.name+' · '+d.mix.other.styleName+' · '+d.mix.other.cam+'A':up?'Up next: '+up.name+' · '+up.styleName+' · '+up.cam+'A':'Up next: '+(P.auto==='1'?'—':'stop')}
+    if(RA.on&&RA.t0!=null&&ts-(RA.statT||0)>500){RA.statT=ts;$('raStat').textContent='Buffered '+Math.max(0,Math.round(raAhead()))+' s · rendering at '+RA.speed.toFixed(1)+'× · gaps: '+RA.stalls.render+' render, '+RA.stalls.sys+' system'}
     if(P.vis==='off')drawStatic();else draw(RA.on?RA.an:LE&&LE.an);meters()}
   requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
