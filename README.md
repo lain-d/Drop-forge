@@ -14,6 +14,7 @@ Automatic dubstep synthesized offline in your browser. No samples: every sound i
 - **Camelot wheel:** each new track moves one step round the wheel, or stays in key.
 - **Bass processing:** resonant filters, comb resonators and formant growls with a resonant low-pass body, distortion after the filter, then OTT-style 3-band upward and downward compression on the bass bus. Resonance and OTT have their own controls.
 - **Drum processing:** per-drum EQ, a slow-attack glue compressor, tape saturation, parallel compression and a snare room.
+- **Presets:** Sound and Mix presets with a Reset button on each.
 - **Master:** EQ, compression, tape, limiter, presets and meters.
 - **Export:** any track as a 44.1 kHz 16-bit WAV inside a zip, printed through the master chain.
 

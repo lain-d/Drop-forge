@@ -130,6 +130,9 @@ input[type=range]:disabled{opacity:.35}
 .seg-ctl button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#05060a;box-shadow:0 0 12px color-mix(in srgb,var(--acc) 45%,transparent)}
 .seg-ctl button:disabled{opacity:.45;cursor:default}
 select{width:100%;min-height:44px;border-radius:2px;border:1px solid var(--line);background:#0a0d12;padding:6px 10px;font-size:16px}
+.chead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.chead h2{margin:0!important}
+.mini{min-height:36px;padding:4px 12px;border-radius:2px;border:1px solid var(--line);background:#0a0d12;font:600 13px/1 var(--mono);color:var(--mute)}.mini:hover{border-color:var(--acc);color:var(--ink)}
+.seg-ctl.pre{margin-bottom:8px}
 .hint{font-size:13px;color:var(--mute);margin:4px 0 0}
 footer{margin-top:22px;color:var(--mute);font:13px/1.4 var(--mono)}
 
@@ -260,8 +263,12 @@ body.hit .cab{animation:flash .5s ease-out}
       <button data-v="1">Keep going</button><button data-v="0">Stop</button></div></div>
     <p class="hint">Style, ass throwing mode, length, key and tempo mode apply from the next track.</p>
   </div>
-  <div class="card"><h2>Sound</h2><div id="soundCtl"></div></div>
-  <div class="card"><h2>Mix</h2><div id="mixCtl"></div></div>
+  <div class="card"><div class="chead"><h2>Sound</h2><button class="mini" id="sReset">Reset</button></div>
+    <div class="seg-ctl pre" data-k="sPreset" aria-label="Sound presets"><button data-v="heavy">Heavy</button><button data-v="filthy">Filthy</button><button data-v="clean">Clean</button><button data-v="wide">Wide</button><button data-v="tight">Tight</button></div>
+    <div id="soundCtl"></div></div>
+  <div class="card"><div class="chead"><h2>Mix</h2><button class="mini" id="xReset">Reset</button></div>
+    <div class="seg-ctl pre" data-k="xPreset" aria-label="Mix presets"><button data-v="bass">Bass up</button><button data-v="drums">Drums up</button><button data-v="melodic">Melodic</button><button data-v="nochops">No chops</button></div>
+    <div id="mixCtl"></div></div>
 </section>
 <section class="card master">
   <div class="mhead"><h2>Master</h2>
@@ -290,7 +297,13 @@ body.hit .cab{animation:flash .5s ease-out}
 const STYLE_IDS=['brostep','riddim','melodic','tearout','classic','drumstep','trap'];
 const P={bpm:150,tempoAuto:'1',aggr:.6,wob:.7,rev:.45,drive:.35,vol:1,drums:.8,bass:.8,sub:.8,chords:.6,lead:.6,vox:.6,fx:.6,
  vis:'full',buf:'normal',perf:'0',res:.6,ott:.6,bwid:.6,bsp:.35,dPunch:.5,dRoom:.35,dj:'0',djStyles:'brostep,riddim,trap',djXf:'8',djN:6,djFmt:'webm',leadMode:'light',chopsOn:'1',chordsOn:'1',twerk:'0',len:'full',style:'auto',key:'auto',auto:'1',
- mPreset:'club',mBypass:'0',mLow:1.5,mMid:0,mHigh:1,mMb:.6,mGlue:.55,mTape:.45,mWidth:1.15,mLoud:9,mCeil:-.3};
+ sPreset:'custom',xPreset:'custom',mPreset:'club',mBypass:'0',mLow:1.5,mMid:0,mHigh:1,mMb:.6,mGlue:.55,mTape:.45,mWidth:1.15,mLoud:9,mCeil:-.3};
+const SDEF={aggr:.6,wob:.7,res:.6,ott:.6,bwid:.6,bsp:.35,dPunch:.5,dRoom:.35,rev:.45},XDEF={drums:.8,bass:.8,sub:.8,chords:.6,lead:.6,vox:.6,fx:.6};
+const SPRE={heavy:{aggr:.85,wob:.8,res:.7,ott:.8,bwid:.6,bsp:.3,dPunch:.7,dRoom:.3,rev:.4},filthy:{aggr:1,wob:.9,res:.85,ott:.95,bwid:.7,bsp:.3,dPunch:.8,dRoom:.25,rev:.35},
+ clean:{aggr:.35,wob:.6,res:.45,ott:.35,bwid:.5,bsp:.35,dPunch:.4,dRoom:.35,rev:.45},wide:{aggr:.6,wob:.7,res:.6,ott:.6,bwid:.9,bsp:.6,dPunch:.5,dRoom:.5,rev:.7},
+ tight:{aggr:.65,wob:.7,res:.6,ott:.65,bwid:.4,bsp:.15,dPunch:.7,dRoom:.15,rev:.2}};
+const XPRE={bass:{drums:.75,bass:.95,sub:.95,chords:.5,lead:.5,vox:.5,fx:.55},drums:{drums:1,bass:.7,sub:.8,chords:.5,lead:.5,vox:.55,fx:.55},
+ melodic:{drums:.7,bass:.7,sub:.75,chords:.85,lead:.85,vox:.7,fx:.6},nochops:{drums:.8,bass:.8,sub:.8,chords:.6,lead:.6,vox:0,fx:.6}};
 const PRESETS={max:{mLow:2,mMid:.5,mHigh:1.5,mMb:.7,mGlue:.7,mTape:.55,mWidth:1.15,mLoud:13,mCeil:-.2},club:{mLow:1.5,mMid:0,mHigh:1,mMb:.6,mGlue:.55,mTape:.45,mWidth:1.15,mLoud:9,mCeil:-.3},stream:{mLow:1,mMid:0,mHigh:.5,mMb:.4,mGlue:.35,mTape:.25,mWidth:1,mLoud:-1,mCeil:-1},
  warm:{mLow:2,mMid:-1,mHigh:-1.5,mMb:.3,mGlue:.55,mTape:.8,mWidth:.9,mLoud:4,mCeil:-.5},bright:{mLow:.5,mMid:.5,mHigh:2.5,mMb:.5,mGlue:.4,mTape:.3,mWidth:1.4,mLoud:5,mCeil:-.3},
  gentle:{mLow:0,mMid:0,mHigh:0,mMb:.15,mGlue:.2,mTape:.1,mWidth:1,mLoud:0,mCeil:-1}};
@@ -1407,7 +1420,7 @@ function slider(host,[k,lab,min=0,max=1,step=.01,fmt]){const id='s_'+k,w=documen
   w.innerHTML='<label for="'+id+'">'+lab+'</label><input type="range" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'"><output for="'+id+'"></output>';
   host.appendChild(w);const inp=w.querySelector('input'),out=w.querySelector('output');inp.value=P[k];
   const upd=()=>{const v=+inp.value;P[k]=v;out.textContent=fmt?fmt(v):k==='bpm'?v:Math.round(v*100);inp.style.setProperty('--p',((v-min)/(max-min)*100)+'%');decks().forEach(E=>applyMix(E,false));save()};
-  inp.addEventListener('input',()=>{upd();if(k==='djN')djInfo();if(k[0]==='m'&&k!=='mBypass'){P.mPreset='custom';syncAll()}});upd();sliders[k]=()=>{inp.value=P[k];upd()}}
+  inp.addEventListener('input',()=>{upd();if(k==='djN')djInfo();if(k[0]==='m'&&k!=='mBypass'){P.mPreset='custom';syncAll()}if(k in SDEF&&P.sPreset!=='custom'){P.sPreset='custom';syncAll()}if(k in XDEF&&P.xPreset!=='custom'){P.xPreset='custom';syncAll()}});upd();sliders[k]=()=>{inp.value=P[k];upd()}}
 const sliders={};const syncFns=[];const syncAll=()=>syncFns.forEach(f=>f());
 SOUND.forEach(c=>slider($('soundCtl'),c));MIX.forEach(c=>slider($('mixCtl'),c));
 const fdb=v=>(v>0?'+':'')+v.toFixed(1)+' dB',fpc=v=>Math.round(v*100)+'%';
@@ -1424,8 +1437,10 @@ function djInfo(){const tp=djBpm(),n=+P.djN,len={short:2.1,full:3,ext:4.2}[P.len
   if($('djTempo'))$('djTempo').textContent='Set tempo '+tp+' BPM'+(P.tempoAuto==='0'?' (fixed)':' (from the selected styles)')+(P.dj==='1'?'. Style buttons in the Track panel are ignored while DJ mode is on.':'');
   if($('djEst'))$('djEst').textContent='About '+Math.round(mins)+' min, roughly '+(mb<10?mb.toFixed(1):Math.round(mb))+' MB. Uses your track length, ass throwing mode and master settings.'}
 document.querySelectorAll('.seg-ctl[data-k]').forEach(g=>{const k=g.dataset.k;const sync=()=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(P[k]))));syncFns.push(sync);
-  g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;P[k]=b.dataset.v;if(k==='perf')applyPerf();if(k==='dj'||k==='djXf'||k==='djFmt')djInfo();if(k==='dj')queued=null;if(k==='mPreset'&&PRESETS[P[k]]){Object.assign(P,PRESETS[P[k]]);for(const x in PRESETS.club)sliders[x]&&sliders[x]()}if(k==='mBypass')decks().forEach(E=>applyMix(E,false));sync();save();syncTempo();if(['style','len','key','tempoAuto','twerk'].includes(k))queued=null});sync()});
+  g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;P[k]=b.dataset.v;if(k==='perf')applyPerf();if(k==='dj'||k==='djXf'||k==='djFmt')djInfo();if(k==='dj')queued=null;if(k==='sPreset'&&SPRE[P[k]]){Object.assign(P,SPRE[P[k]]);for(const x in SDEF)sliders[x]()}if(k==='xPreset'&&XPRE[P[k]]){Object.assign(P,XPRE[P[k]]);for(const x in XDEF)sliders[x]()}if(k==='mPreset'&&PRESETS[P[k]]){Object.assign(P,PRESETS[P[k]]);for(const x in PRESETS.club)sliders[x]&&sliders[x]()}if(k==='mBypass')decks().forEach(E=>applyMix(E,false));sync();save();syncTempo();if(['style','len','key','tempoAuto','twerk'].includes(k))queued=null});sync()});
 syncTempo();
+$('sReset').addEventListener('click',()=>{Object.assign(P,SDEF);P.bpm=150;P.sPreset='custom';for(const x in SDEF)sliders[x]();sliders.bpm();syncAll();save()});
+$('xReset').addEventListener('click',()=>{Object.assign(P,XDEF);P.vol=1;P.xPreset='custom';for(const x in XDEF)sliders[x]();sliders.vol();syncAll();save()});
 const ks=$('key');ks.innerHTML='<option value="auto">Auto · Camelot moves</option>'+CAM.slice(1).map((c,i)=>'<option value="'+(i+1)+'">'+(i+1)+'A · '+c.n+' minor</option>').join('');
 ks.value=P.key;ks.addEventListener('change',()=>{P.key=ks.value;queued=null;save()});
 $('play').addEventListener('click',()=>{playing?stopPlay():startPlay()});
@@ -1434,7 +1449,7 @@ $('regen').addEventListener('click',()=>{if(playing){queued=null;const s=upcomin
   const s=makeSong(shown);calibrate(s);song=s;showSong(s)});
 function applyPerf(){const A=window.DropForgeAndroid;if(!A||!A.setPerformance)return;let r={};try{r=JSON.parse(A.setPerformance(P.perf==='1'))}catch(e){}
   const bits=[r.sustained?'steady CPU speed':'steady CPU speed not supported on this phone',r.priority?'high audio priority':'',r.wakeLock?'CPU kept awake':''].filter(Boolean);
-  $('perfInfo').textContent=P.perf==='1'?'On: '+bits.join(', ')+'. Uses more battery.':'Holds steady CPU speed where the phone supports it, keeps the app\'s audio process at high priority and stops the CPU sleeping. Uses more battery.'}
+  $('perfInfo').textContent=P.perf==='1'?'On: '+bits.join(', ')+'. Uses more battery.':'Keeps the CPU at full speed. Uses more battery.'}
 if(window.DropForgeAndroid&&window.DropForgeAndroid.setPerformance){$('perfRow').hidden=false;applyPerf()}
 $('exp').addEventListener('click',doExport);$('djExp').addEventListener('click',doExportSet);
 song=makeSong(null);calibrate(song);showSong(song);
