@@ -10,10 +10,11 @@ fonts_src = Path(__file__).parent / "fonts"
 for f in fonts_src.glob("*.woff2"):
     shutil.copy(f, out_dir / "fonts" / f.name)
 
-css = """@font-face{font-family:Anton;font-weight:400;font-display:swap;src:url(fonts/anton-400.woff2) format('woff2')}
-@font-face{font-family:Archivo;font-weight:400;font-display:swap;src:url(fonts/archivo-400.woff2) format('woff2')}
-@font-face{font-family:Archivo;font-weight:600;font-display:swap;src:url(fonts/archivo-600.woff2) format('woff2')}
-@font-face{font-family:Archivo;font-weight:800;font-display:swap;src:url(fonts/archivo-800.woff2) format('woff2')}
+css = """@font-face{font-family:"Black Ops One";font-weight:400;font-display:swap;src:url(fonts/black-ops-one-400.woff2) format('woff2')}
+@font-face{font-family:"Exo 2";font-weight:400;font-display:swap;src:url(fonts/exo-2-400.woff2) format('woff2')}
+@font-face{font-family:"Exo 2";font-weight:600;font-display:swap;src:url(fonts/exo-2-600.woff2) format('woff2')}
+@font-face{font-family:"Exo 2";font-weight:800;font-display:swap;src:url(fonts/exo-2-800.woff2) format('woff2')}
+@font-face{font-family:"Share Tech Mono";font-weight:400;font-display:swap;src:url(fonts/share-tech-mono-400.woff2) format('woff2')}
 """
 (out_dir / "fonts.css").write_text(css)
 
