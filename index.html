@@ -349,7 +349,7 @@ function genPatch(r,kind){
       p.f={m:'comb',k:pick(r,[1,2,.5]),fb:R(.5,.85),lo:R(400,900),hi:R(3000,7000),q:R(.7,3)};p.post=['fold',R(1.5,3.5)];break;
     case '808':p.src=[{t:'sine',m:1,det:0,g:1},{t:'triangle',m:1,det:0,g:.15}];p.pd={r:R(1.8,3),t:R(.03,.07)};p.pre=['tanh',R(1.5,4)];p.f={m:'lp',lo:900,hi:2200,q:.7};p.bus='sub';p.lvl=.85;p.noSub=1;break;
   }
-  if(['wob','fm','formant','yoi','neuro','riddim','reese','square'].includes(kind)&&r()<.75)p.wt={w:Math.floor(r()*4),lo:R(.05,.25),hi:R(.5,1.1)};
+  if(['wob','fm','formant','yoi','neuro','riddim','reese','square'].includes(kind)&&r()<.75)p.wt={w:Math.floor(r()*4),lo:R(.05,.2),hi:R(.35,.7)};
   if(['fm','formant','neuro','yoi','wob'].includes(kind)&&!p.oct&&r()<(kind==='formant'||kind==='fm'?.45:.25))p.comb={k:pick(r,[1,2,.5]),fb:R(.45,.8)};
   p.name=KNAME[kind];return p;
 }
@@ -812,15 +812,15 @@ function makeEngine(ctx,live,shared){
     n.connect(sc);sc.connect(v);v.connect(E.master);return{i,sc,v}};
   /* growl wavetables: harmonic spectra the morph layer fades through */
   E.waves=(()=>{const N=64,mk=f=>{const re=new Float32Array(N+1),im=new Float32Array(N+1);for(let n=1;n<=N;n++)im[n]=f(n);return ctx.createPeriodicWave(re,im)},rr=rngFrom(4242);
-    return[mk(n=>(1/n)*(1+2.5*Math.exp(-((n-7)**2)/6)+1.6*Math.exp(-((n-17)**2)/10))),mk(n=>n%2?(1/n)*(1+1.8*Math.exp(-((n-9)**2)/8)):.12/n),mk(n=>(rr()*.9+.1)/Math.sqrt(n)),mk(n=>1/Math.pow(n,.55))]})();
+    return[mk(n=>(1/n)*(1+2.5*Math.exp(-((n-7)**2)/6)+1.6*Math.exp(-((n-17)**2)/10))),mk(n=>n%2?(1/n)*(1+1.8*Math.exp(-((n-9)**2)/8)):.12/n),mk(n=>(rr()*.9+.1)/Math.sqrt(n)),mk(n=>1/Math.pow(n,.85))]})();
   E.b={drums:bus(30),bass:bus(110),sub:bus(25,220),chords:bus(150,0,2),lead:bus(220,0,1),vox:bus(180,0,1),fx:bus(30)};
-  {const first=E.b.bass.i;const ins=G();const bc=comp(-20,6,4,.004,.09),mk=G(Math.pow(10,-mkDb(-20,4)/20)*1.6),bcl=ctx.createWaveShaper();bcl.curve=curveOf(E,'tanh',1.4);bcl.oversample='2x';
+  {const first=E.b.bass.i;const ins=G();const bc=comp(-20,6,4,.004,.09),mk=G(Math.pow(10,-mkDb(-20,4)/20)*1.6),bcl=ctx.createWaveShaper();bcl.curve=curveOf(E,'tanh',1.1);bcl.oversample='2x';
     E.bassLev=bc;E.b.bass.i=ins;
     /* OTT-style 3-band upward + downward compression: pulls the quiet harmonics up and pins the loud ones, the 2010 brostep sheen */
     const lr2=(t,f)=>{const a=BQ(t,f,.7071),b=BQ(t,f,.7071);a.connect(b);return[a,b]};const oin=G(),oout=G();
     const [a1,a2]=lr2('lowpass',120),ap=BQ('allpass',2500,.7071),[b1,b2]=lr2('highpass',120),[b3,b4]=lr2('lowpass',2500),[c1,c2]=lr2('highpass',2500);
     oin.connect(a1);chain(a2,ap);oin.connect(b1);chain(b2,b3);oin.connect(c1);E.ottD=[];E.ottW=[];
-    [ap,b4,c2].forEach((s,i)=>{const dry=G(1),wet=G(0),up=comp(-40,0,10,.003,.09),dn=comp(-14,6,6,.001,.05),wg=G([.8,1.05,1.15][i]);
+    [ap,b4,c2].forEach((s,i)=>{const dry=G(1),wet=G(0),up=comp(-40,0,10,.003,.09),dn=comp(-14,6,6,.001,.05),wg=G([.85,1.05,.95][i]);
       chain(s,dry,oout);chain(s,up,dn,wg,wet,oout);E.ottD.push(dry);E.ottW.push(wet)});
     /* DIMENSION: above 300 Hz the growl is spread with modulated short delays (chorus, flanger or Haas per track); below stays mono */
     const dimIn=G(),dimOut=G(),[dl1,dl2]=lr2('lowpass',300),[dh1,dh2]=lr2('highpass',300);dimIn.connect(dl1);dl2.connect(dimOut);dimIn.connect(dh1);
@@ -828,14 +828,14 @@ function makeEngine(ctx,live,shared){
     const side=(p,base)=>{const dl=ctx.createDelay(.06);dl.delayTime.value=base;const lfo=ctx.createOscillator();lfo.frequency.value=.3;const lg=G(0);lfo.connect(lg);lg.connect(dl.delayTime);lfo.start();
       const pn=ctx.createStereoPanner();pn.pan.value=p;E.dimW.connect(dl);dl.connect(pn);pn.connect(dimOut);return{dl,lfo,lg}};
     const sL=side(-1,.009),sR=side(1,.013);
-    E.setBassFx=(fx,t)=>{if(!fx)return;const [bl,br,dp,rt]=fx.mode==='flanger'?[.0025,.0034,.0018,fx.rate]:fx.mode==='haas'?[.012,.019,.0003,.1]:[.009,.013,.0025,fx.rate];
+    E.setBassFx=(fx,t)=>{if(!fx)return;const [bl,br,dp,rt]=fx.mode==='flanger'?[.0055,.0068,.0022,fx.rate]:fx.mode==='haas'?[.012,.019,.0003,.1]:[.009,.013,.0025,fx.rate];
       sL.dl.delayTime.setTargetAtTime(bl,t,.05);sR.dl.delayTime.setTargetAtTime(br,t,.05);sL.lg.gain.setTargetAtTime(dp,t,.05);sR.lg.gain.setTargetAtTime(dp,t,.05);
       sL.lfo.frequency.setTargetAtTime(rt,t,.05);sR.lfo.frequency.setTargetAtTime(rt*1.13,t,.05)};
     /* SPACE: a short bright plate on the growl, fed back through the bass sidechain so its tail ducks with the kick */
     const pir=ctx.createBuffer(2,Math.floor(sr*1.1),sr);for(let c=0;c<2;c++){const x=pir.getChannelData(c);for(let i=0;i<x.length;i++){const tt=i/sr;x[i]=(Math.random()*2-1)*Math.exp(-tt/.22)*(tt<.006?0:1)}}
     const pcv=ctx.createConvolver();pcv.buffer=pir;E.bSp=G(0);chain(dh2,E.bSp,BQ('highpass',450,.7),pcv,BQ('highshelf',6000,.7,-3));
     if(window.__noOTT){chain(ins,BQ('highpass',30,.7),bc,mk,bcl,dimIn)}else{chain(ins,BQ('highpass',30,.7),bc,mk,oin);chain(oout,bcl,dimIn)}
-    dimOut.connect(first);E.bassSpaceOut=pcv.context?null:null;E._pcvTail=pcv}
+    chain(dimOut,BQ('peaking',260,.8,1.5),BQ('peaking',700,.7,2.5),BQ('highshelf',4500,.7,-2),first);E.bassSpaceOut=pcv.context?null:null;E._pcvTail=pcv}
   {const hs=BQ('highshelf',6000,.7,-3);E._pcvTail.disconnect();E._pcvTail.connect(hs);hs.connect(E.b.bass.sc)}
   const pan=(p,dest)=>{const n=ctx.createStereoPanner();n.pan.value=p;n.connect(dest);return n};
   /* DRUM PROCESSING: per-element EQ -> drum bus (EQ, slow-attack glue, tape) + parallel NY compression; snare room */
@@ -915,7 +915,8 @@ function bassVoice(E,pt,ev,t,d,bpm){
   const dest=pt.bus==='sub'?E.b.sub.i:E.b.bass.i;
   const out=envG(E,t,t1,pt.lvl*(pt.norm||1)*(ev.soft?.5:1),.003,.012);out.connect(dest);
   const src=E.G(1);const oscs=[];
-  for(const o of pt.src){const x=E.ctx.createOscillator();x.type=o.t;if(o.det)x.detune.value=o.det;pitchAuto(x.frequency,f*o.m,ev,t,d,from&&from*o.m,pt.pd,pfl);x.start(t);x.stop(t1+.03);const g=E.G(o.g);x.connect(g);g.connect(src);oscs.push(x)}
+  const uni=pt.src.length<3&&pt.kind!=='808'&&pt.kind!=='laser';
+  for(const o of pt.src)for(const u of uni?[-1,1]:[0]){const x=E.ctx.createOscillator();x.type=o.t;x.detune.value=(o.det||0)+u*(pt.kind==='screech'?9:7);pitchAuto(x.frequency,f*o.m,ev,t,d,from&&from*o.m,pt.pd,pfl);x.start(t);x.stop(t1+.03);const g=E.G(o.g*(uni?.62:1));x.connect(g);g.connect(src);oscs.push(x)}
   if(pt.wt){const w=E.ctx.createOscillator();w.setPeriodicWave(E.waves[pt.wt.w]);pitchAuto(w.frequency,f,ev,t,d,from,pt.pd,pfl);w.start(t);w.stop(t1+.03);
     const wg=E.G(0);wg.gain.setValueCurveAtTime(mapA(v,pt.wt.lo,pt.wt.hi,false),t,d);w.connect(wg);wg.connect(src);oscs.push(w)}
   if(pt.fm){const m=E.ctx.createOscillator();pitchAuto(m.frequency,f*pt.fm.r,ev,t,d,from&&from*pt.fm.r,pt.pd,pfl);m.start(t);m.stop(t1+.03);
@@ -938,7 +939,7 @@ function bassVoice(E,pt,ev,t,d,bpm){
   if(pt.comb&&!window.__noComb){const dl=E.ctx.createDelay(.1);dl.delayTime.value=Math.max(.003,1/(mtof(ev.n)*pt.comb.k));const fb=E.G(Math.min(.82,pt.comb.fb+P.res*.08)),mx=E.G(.6),dg=E.G(.8);
     n.connect(dg);n.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(mx);const cs=E.G(1);dg.connect(cs);mx.connect(cs);n=cs}
   if(ev.bend&&ev.bend.t==='tape'){const lp=F(E,'lowpass',8000);lp.frequency.setValueAtTime(8000,t+d*.2);lp.frequency.exponentialRampToValueAtTime(200,t1);n.connect(lp);n=lp}
-  if(pt.post){const s=shaper(E,pt.post[0],pt.post[1]*(.7+ag*.6),'4x');n.connect(s);n=s}
+  if(pt.post){const s=shaper(E,pt.post[0],pt.post[1]*(.55+ag*.5),'4x');n.connect(s);n=s}
   if(pt.hp){const h=F(E,'highpass',pt.hp);n.connect(h);n=h}
   const top=F(E,'lowpass',Math.min(pt.top,pt.kind==='screech'?6500:7000),.6);n.connect(top);top.connect(out);
   if(pt.verb){const sv=E.G(pt.verb);out.connect(sv);sv.connect(E.rvIn)}
