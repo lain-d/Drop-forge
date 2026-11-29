@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Drop Forge</title>
-<meta name="description" content="Endless dubstep, written and synthesised live in your browser. Seven styles, new bass sounds and drums every track, and a built-in mastering chain.">
+<meta name="description" content="Automatic dubstep synthesized offline in your browser.">
 <meta name="theme-color" content="#05060a">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Drop Forge">
 <meta property="og:title" content="Drop Forge">
-<meta property="og:description" content="Endless dubstep, written and synthesised live in your browser. Seven styles, new bass sounds and drums every track, and a built-in mastering chain.">
+<meta property="og:description" content="Automatic dubstep synthesized offline in your browser.">
 <meta property="og:url" content="https://lain-d.github.io/Drop-forge/">
-<meta property="og:image" content="https://lain-d.github.io/Drop-forge/og.png">
+<meta property="og:image" content="https://lain-d.github.io/Drop-forge/og.png?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Drop Forge: a speaker cone ringed by a red and white spectrum, next to the title">
+<meta property="og:image:alt" content="Drop Forge logo over neon spectrum bars, next to a glitch cover">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Drop Forge">
-<meta name="twitter:description" content="Endless dubstep, written and synthesised live in your browser.">
-<meta name="twitter:image" content="https://lain-d.github.io/Drop-forge/og.png">
+<meta name="twitter:description" content="Automatic dubstep synthesized offline in your browser.">
+<meta name="twitter:image" content="https://lain-d.github.io/Drop-forge/og.png?v=2">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -210,9 +210,9 @@ body.hit .cab{animation:flash .5s ease-out}
     <p class="hint" id="djTempo"></p></div>
   <div class="djgrid">
     <div><p class="label">Styles in the set</p><div class="seg-ctl" id="djStyles"></div>
-      <p class="hint">Pick one or more. Each new track uses one of them, never the same style twice in a row.</p></div>
+      <p class="hint">Pick one or more. Tracks rotate through them.</p></div>
     <div><p class="label">Crossfade</p><div class="seg-ctl" data-k="djXf"><button data-v="4">4 bars</button><button data-v="8">8 bars</button><button data-v="16">16 bars</button></div>
-      <p class="hint">Equal‑power blend with a bass swap halfway, so two basslines never stack. Next track becomes a quick 4‑bar mix.</p></div>
+      <p class="hint">The bass swaps halfway through the fade. Next track does a quick 4‑bar mix.</p></div>
     <div><p class="label">Export a set</p><div id="djCtl"></div>
       <div class="seg-ctl" data-k="djFmt"><button data-v="webm">WebM (Opus)</button><button data-v="wav">WAV (zip)</button></div>
       <p class="hint" id="djEst"></p>
@@ -224,11 +224,11 @@ body.hit .cab{animation:flash .5s ease-out}
   <div class="mhead"><h2>Performance</h2><p class="hint">Use these if playback breaks up on a slower device. None of them change the sound.</p></div>
   <div class="djgrid">
     <div><p class="label">Visualizer</p><div class="seg-ctl" data-k="vis"><button data-v="full">Full</button><button data-v="light">Light</button><button data-v="off">Off</button></div>
-      <p class="hint">Light redraws about 24 times a second, Off stops the animation. Both free up processing for the audio.</p></div>
+      <p class="hint">Light and Off free up processing for the audio.</p></div>
     <div><p class="label">Audio buffer</p><div class="seg-ctl" data-k="buf"><button data-v="normal">Normal</button><button data-v="large">Large</button></div>
-      <p class="hint">Large gives the audio twice as much slack. Controls respond a little later. Applies from the next Play.</p></div>
+      <p class="hint">Large is steadier but controls respond a little later. Applies on the next Play.</p></div>
     <div id="perfRow" hidden><p class="label">Phone performance mode</p><div class="seg-ctl" data-k="perf"><button data-v="0">Off</button><button data-v="1">On</button></div>
-      <p class="hint" id="perfInfo">Holds steady CPU speed where the phone supports it, keeps the app's audio process at high priority and stops the CPU sleeping. Uses more battery.</p></div>
+      <p class="hint" id="perfInfo">Keeps the CPU at full speed. Uses more battery.</p></div>
   </div>
 </section>
 
@@ -241,7 +241,7 @@ body.hit .cab{animation:flash .5s ease-out}
       <p class="hint">Auto mix picks a different style for each track and avoids repeating the last few.</p></div>
     <div class="opt"><p class="label">Ass throwing mode</p><div class="seg-ctl" data-k="twerk">
       <button data-v="0">Off</button><button data-v="1">On</button></div>
-      <p class="hint">Bouncy, swung, 808‑heavy grooves built to dance to: syncopated kicks, bass locked to the kick with air between hits, claps on the snare, hat rolls and more vocal chops.</p></div>
+      <p class="hint">Swung 808 grooves with claps, hat rolls and darker chords.</p></div>
     <div class="opt"><p class="label">Lead melody</p><div class="seg-ctl" data-k="leadMode">
       <button data-v="off">Off</button><button data-v="light">Light</button><button data-v="more">More</button></div>
       <p class="hint">Light plays only in the breakdown. More adds intros, builds and outros.</p></div>
@@ -266,7 +266,7 @@ body.hit .cab{animation:flash .5s ease-out}
 <section class="card master">
   <div class="mhead"><h2>Master</h2>
     <div class="seg-ctl" data-k="mPreset"><button data-v="max">Max</button><button data-v="club">Club</button><button data-v="stream">Streaming</button><button data-v="warm">Warm</button><button data-v="bright">Bright &amp; wide</button><button data-v="gentle">Gentle</button><button data-v="custom" disabled>Custom</button></div>
-    <div class="seg-ctl" data-k="mBypass"><button data-v="0">Mastered</button><button data-v="1">Bypass</button></div></div>
+    <div class="seg-ctl" data-k="mBypass"><button data-v="0">On</button><button data-v="1">Off</button></div></div>
   <div class="mgrid">
     <div><p class="label">EQ</p><div id="mEq"></div></div>
     <div><p class="label">Dynamics</p><div id="mDyn"></div></div>
@@ -279,9 +279,9 @@ body.hit .cab{animation:flash .5s ease-out}
       <p class="hint">Loudness is short‑term LUFS, approximate. In drops: Max about −5.5, Club about −6.5, Streaming about −14.</p>
     </div>
   </div>
-  <p class="hint">Signal path: subsonic filter, EQ, stereo width with mono bass below 160 Hz, 3‑band compressor, glue compressor, tape saturation, limiter, ceiling. Exports are printed through it. Monitor volume is not.</p>
+  <p class="hint">Exports go through the master. The volume slider doesn't affect them.</p>
 </section>
-<footer>All sounds are synthesised in your browser. Exports are 44.1 kHz 16‑bit WAV inside a zip.</footer>
+<footer>Automatic dubstep synthesized offline in your browser.</footer>
 </div>
 
 <script>

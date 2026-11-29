@@ -1,8 +1,8 @@
 # Drop Forge
 
-An automatic dubstep generator that runs entirely in the browser. Press play and it writes, synthesises and plays an endless set of tracks, each with its own style, sound design, drum kit and structure. There are no samples: every sound is generated with the Web Audio API.
+Automatic dubstep synthesized offline in your browser. No samples: every sound is generated with the Web Audio API.
 
-**Play it:** https://lain-d.github.io/Drop-forge/ (once GitHub Pages is switched on in the repo settings)
+**Play it:** https://lain-d.github.io/Drop-forge/
 
 ## What it does
 
@@ -14,7 +14,7 @@ An automatic dubstep generator that runs entirely in the browser. Press play and
 - **Camelot wheel:** each new track moves one step round the wheel, or stays in key.
 - **Bass processing:** resonant filters, comb resonators and formant growls with a resonant low-pass body, distortion after the filter, then OTT-style 3-band upward and downward compression on the bass bus. Resonance and OTT have their own controls.
 - **Drum processing:** per-drum EQ, a slow-attack glue compressor, tape saturation, parallel compression and a snare room.
-- **Mastering chain:** subsonic filter, EQ, stereo width with mono bass, 3-band compressor, glue, tape, limiter and ceiling. It has presets, A/B bypass and loudness, peak and gain-reduction meters.
+- **Master:** EQ, compression, tape, limiter, presets and meters.
 - **Export:** any track as a 44.1 kHz 16-bit WAV inside a zip, printed through the master chain.
 
 ## Android app
