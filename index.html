@@ -228,6 +228,8 @@ body.hit .cab{animation:flash .5s ease-out}
   <div class="djgrid">
     <div><p class="label">Visualizer</p><div class="seg-ctl" data-k="vis"><button data-v="full">Full</button><button data-v="light">Light</button><button data-v="off">Off</button></div>
       <p class="hint">Light and Off free up processing for the audio.</p></div>
+    <div><p class="label">Playback</p><div class="seg-ctl" data-k="eng"><button data-v="auto">Auto</button><button data-v="ahead">Render ahead</button><button data-v="live">Live</button></div>
+      <p class="hint">Render ahead plays finished audio, so heavy parts can't stutter. Control changes take a few seconds to be heard. Auto uses it in the Android app. Applies on the next Play.</p></div>
     <div><p class="label">Audio buffer</p><div class="seg-ctl" data-k="buf"><button data-v="normal">Normal</button><button data-v="large">Large</button></div>
       <p class="hint">Large is steadier but controls respond a little later. Applies on the next Play.</p></div>
     <div id="perfRow" hidden><p class="label">Phone performance mode</p><div class="seg-ctl" data-k="perf"><button data-v="0">Off</button><button data-v="1">On</button></div>
@@ -296,7 +298,7 @@ body.hit .cab{animation:flash .5s ease-out}
 /* =============== state =============== */
 const STYLE_IDS=['brostep','riddim','melodic','tearout','classic','drumstep','trap'];
 const P={bpm:150,tempoAuto:'1',aggr:.6,wob:.7,rev:.45,drive:.35,vol:1,drums:.8,bass:.8,sub:.8,chords:.6,lead:.6,vox:.6,fx:.6,
- vis:'full',buf:'normal',perf:'0',res:.6,ott:.6,bwid:.6,bsp:.35,dPunch:.5,dRoom:.35,dj:'0',djStyles:'brostep,riddim,trap',djXf:'8',djN:6,djFmt:'webm',leadMode:'light',chopsOn:'1',chordsOn:'1',twerk:'0',len:'full',style:'auto',key:'auto',auto:'1',
+ vis:'full',buf:'normal',eng:'auto',perf:'0',res:.6,ott:.6,bwid:.6,bsp:.35,dPunch:.5,dRoom:.35,dj:'0',djStyles:'brostep,riddim,trap',djXf:'8',djN:6,djFmt:'webm',leadMode:'light',chopsOn:'1',chordsOn:'1',twerk:'0',len:'full',style:'auto',key:'auto',auto:'1',
  sPreset:'custom',xPreset:'custom',mPreset:'club',mBypass:'0',mLow:1.5,mMid:0,mHigh:1,mMb:.6,mGlue:.55,mTape:.45,mWidth:1.15,mLoud:9,mCeil:-.3};
 const SDEF={aggr:.6,wob:.7,res:.6,ott:.6,bwid:.6,bsp:.35,dPunch:.5,dRoom:.35,rev:.45},XDEF={drums:.8,bass:.8,sub:.8,chords:.6,lead:.6,vox:.6,fx:.6};
 const SPRE={heavy:{aggr:.85,wob:.8,res:.7,ott:.8,bwid:.6,bsp:.3,dPunch:.7,dRoom:.3,rev:.4},filthy:{aggr:1,wob:.9,res:.85,ott:.95,bwid:.7,bsp:.3,dPunch:.8,dRoom:.25,rev:.35},
@@ -1150,6 +1152,116 @@ function calibrate(song){if(song.cal)return song.cal;
       const L=(await oc.startRendering()).getChannelData(0);let q=0;const n=Math.floor(sr*16*st);for(let i=0;i<n;i++)q+=L[i]*L[i];const rms=10*Math.log10(q/n+1e-12);
       song.cnorm[key]=Math.max(.15,Math.min(14,Math.pow(10,((key==='drop'?-15:/^(intro|break|outro|build)d$/.test(key)?-20:-10.5)-rms)/20)))}catch(e){song.cnorm[key]=1}}})();
   return song.cal}
+/* =============== render-ahead player: the same engine renders the music offline a few seconds ahead, and the device only plays back finished audio =============== */
+const RA={on:false,gen:0,speed:1.5,kits:new Map(),shapers:new Map(),future:[]};let plan=[],PS=null;
+const raWanted=()=>P.eng==='ahead'||(P.eng==='auto'&&!!window.DropForgeAndroid);
+const psClone=S=>({plays:S.plays.map(p=>({...p})),clock:S.clock,t:S.t,ended:S.ended,song:S.song,gs:{g:S.gs.g.slice(),l:S.gs.l.slice()},xfLeft:S.xfLeft,pend:S.pend.slice()});
+const raPeek=()=>RA.future.length?RA.future[0]:upcoming();
+const raTake=()=>{if(RA.future.length)return RA.future.shift();const s=upcoming();queued=null;return s};
+/* one bar of the timeline, decided exactly like the live scheduler decides it */
+function raPlanOne(){
+  const S=PS;if(S.ended)return false;const snap=psClone(S),ops=S.pend.splice(0);
+  S.plays=S.plays.filter(p=>p.bi<p.end);
+  if(!S.plays.length){if(P.auto!=='1'){S.ended=true;return false}
+    const s=raTake();S.song=song=s;ops.push({solo:0},{mute:1});S.plays=[{song:s,dk:0,bi:0,end:s.bars.length}]}
+  const nw=S.plays[S.plays.length-1];
+  if(P.dj==='1'){const tg=djBpm();S.clock+=Math.max(-1,Math.min(1,tg-S.clock))}else S.clock=nw.song.bpm;
+  const bpm=S.clock,bd=240/bpm;
+  if(P.dj==='1'&&P.auto==='1'&&S.plays.length===1){const p=S.plays[0],nx=raPeek(),xf=xfBars(p.song,nx);
+    if(p.end-p.bi===xf){raTake();S.song=song=nx;const dk=1-p.dk;ops.push({xf:[p.dk,dk,xf*bd]});S.plays.push({song:nx,dk,bi:0,end:nx.bars.length,xf});S.xfLeft=xf}}
+  const gs={g:S.gs.g.slice(),l:S.gs.l.slice()};
+  for(const o of ops){if(o.solo!=null){S.gs.g[o.solo]=1;S.gs.l[o.solo]=0}if(o.mute!=null)S.gs.g[o.mute]=0;if(o.xf){const [a,b]=o.xf;S.gs.g[a]=0;S.gs.g[b]=1;S.gs.l[a]=-30;S.gs.l[b]=0}}
+  const a=S.plays[0],b=S.plays[S.plays.length-1],f=S.plays.length>1&&b.bi<b.xf/2?a:b;
+  plan.push({t:S.t,d:bd,bpm,ops,gs,snap,inXf:S.xfLeft>0,items:S.plays.map(p=>({dk:p.dk,song:p.song,bi:p.bi})),
+    disp:{song:f.song,bi:f.bi,bd,mix:S.plays.length>1?{other:f===a?b.song:a.song,incoming:f===a}:null}});
+  if(S.xfLeft>0)S.xfLeft--;for(const p of S.plays)p.bi++;S.t+=bd;return true}
+const raEnsure=n=>{while(plan.length<n&&raPlanOne());return plan.length};
+const raTAt=j=>j<plan.length?plan[j].t:PS.t;
+/* a chunk may only start or end at least two bars clear of a crossfade, so every chunk has clean pre-roll for reverb and delay tails */
+const raSafe=j=>!(plan[j-1]&&plan[j-1].inXf)&&!(plan[j-2]&&plan[j-2].inXf);
+function raNextChunk(){const a=RA.cut;raEnsure(a+1);if(a>=plan.length)return null;
+  let z=a+[2,2,4,8][Math.min(3,RA.stage)];RA.stage++;raEnsure(z+1);z=Math.min(z,plan.length);while(z<plan.length&&!raSafe(z)){z++;raEnsure(z+1)}
+  const rw=RA.rw;RA.rw=null;return{a,z,pre:Math.min(2,a),last:z>=plan.length&&PS.ended,rw}}
+async function raRender(ch,gen){
+  const {a,z,pre,last}=ch,w0=a-pre,sr=AC.sampleRate,L=.05,T0=plan[w0].t,endT=plan[z-1].t+plan[z-1].d,dur=endT-T0+L+(last?3.5:.15);
+  const oc=new OfflineAudioContext(2,Math.ceil(dur*sr),sr),A=makeEngine(oc,false),B=makeEngine(oc,false,A),D=[A,B];
+  D.forEach((E,i)=>{E.kits=RA.kits;E.deckG.gain.value=plan[w0].gs.g[i];E.lowEQ.gain.value=plan[w0].gs.l[i]});
+  const es=plan.slice(w0,z);let j=0;
+  for(const sg of new Set(es.flatMap(e=>e.items.map(it=>it.song))))await calibrate(sg);
+  const feed=upTo=>{while(j<es.length&&es[j].t-T0+L<upTo){const e=es[j],t=e.t-T0+L;
+    for(const o of e.ops){if(o.solo!=null)deckSolo(D[o.solo],t);if(o.mute!=null)deckMute(D[o.mute],t);if(o.xf)crossfade(D[o.xf[0]],D[o.xf[1]],t,o.xf[2])}
+    for(const it of e.items){try{const E=D[it.dk];E.setDelay(t,it.song.dly*60/e.bpm);scheduleBar(E,it.song,it.bi,t,e.bpm)}catch(err){console.error(err)}}j++}};
+  const bd=es[0].d;feed(L+bd*2.5);
+  for(let x=bd*2;x<dur-.05;x+=bd*2){const at=x;oc.suspend(at).then(()=>{if(gen!==RA.gen)return;/* stale: leave it suspended so it stops using the CPU */try{feed(at+bd*2.5)}catch(e){console.error(e)}oc.resume()})}
+  const w=performance.now(),buf=await oc.startRendering();RA.speed=RA.speed*.6+.4*(dur/Math.max(.05,(performance.now()-w)/1000));
+  return{buf,off:plan[a].t-T0+L}}
+function raSchedule(ch,r){
+  const now=AC.currentTime;
+  if(RA.t0==null){/* first audio: start now, or a touch later if the next chunk, already rendering, looks like it would arrive late */
+    const n2=raTAt(Math.min(RA.cut,plan.length))-plan[ch.z-1].t,el=(performance.now()-RA.w0)/1000,rem=Math.max(0,(n2+2*plan[0].d)/RA.speed*1.3-el),kept=plan[ch.z-1].t+plan[ch.z-1].d;
+    RA.t0=now+Math.max(.08,Math.min(6,rem-kept+.3))}
+  let at=RA.t0+plan[ch.a].t;
+  let off=r.off;
+  if(at<now+.03&&ch.rw==='soft'){/* a re-render for a control change came in late: join it at the next bar line so the beat never moves */
+    for(let j=ch.a+1;j<ch.z;j++){const tj=RA.t0+plan[j].t;if(tj>=now+.05){off+=plan[j].t-plan[ch.a].t;at=tj;break}}}
+  if(at<now+.03){const lag=now+.12-at;RA.t0+=lag;at+=lag;RA.late++;
+    if(RA.late>1)$('note').textContent='Rendering fell behind on this device. If it keeps happening, set Playback to Live under Performance.'}
+  for(const s of RA.srcs){if(s.end<=at)continue;if(s.at>=at){try{s.src.stop()}catch(e){}s.end=0;continue}
+    s.g.gain.setValueAtTime(1,at);s.g.gain.linearRampToValueAtTime(0,at+.05);try{s.src.stop(at+.06)}catch(e){}s.end=at+.06}
+  RA.srcs=RA.srcs.filter(s=>s.end>now);
+  const src=AC.createBufferSource(),g=AC.createGain();src.buffer=r.buf;src.connect(g);g.connect(RA.bus);
+  if(ch.a>0){g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(1,at+.05)}
+  src.start(at,off);const end=at+r.buf.duration-off;RA.srcs.push({src,g,at,end});
+  for(let j=Math.max(0,ch.a-200);j<ch.a-64;j++)plan[j].snap=null;
+  for(let j=ch.a;j<ch.z;j++)disp.push({...plan[j].disp,t:RA.t0+plan[j].t});
+  if(ch.last){RA.done=true;setTimeout(()=>{if(playing&&RA.done)stopPlay()},Math.max(0,(end-AC.currentTime)*1000+500))}}
+function raKick(){
+  if(!RA.on||!playing||RA.done||RA.ended)return;
+  for(;;){const ahead=(RA.t0==null?0:RA.t0+raTAt(RA.cut)-AC.currentTime);
+    if(ahead>=RA.AHEAD||RA.busy>=(RA.urgent?1:ahead<8?2:1))break;
+    const ch=raNextChunk();if(!ch){RA.ended=true;break}RA.cut=ch.z;RA.busy++;const gen=RA.gen;
+    raRender(ch,gen).then(r=>{if(gen!==RA.gen||!playing)return;RA.ready.set(ch.a,[ch,r]);
+      RA.urgent=false;while(RA.ready.has(RA.next)){const [c2,r2]=RA.ready.get(RA.next);RA.ready.delete(RA.next);raSchedule(c2,r2);RA.next=c2.z}
+      if($('npLabel').textContent==='Rendering…')$('npLabel').textContent='Now playing'})
+      .catch(e=>{console.error(e);$('note').textContent='Render error: '+((e&&e.message)||e)})
+      .finally(()=>{if(gen===RA.gen){RA.busy--;raKick()}})}}
+/* throw away audio from bar c on and plan it again: for skips, rerolls and control changes */
+const raMargin=()=>Math.min(10,Math.max(1.5,(4*(plan.length?plan[plan.length-1].d:1.6))/Math.max(.3,RA.speed)*1.6+.5));
+function raFirstSafeAfter(sec){const now=AC.currentTime;let c=0;while(c<plan.length&&RA.t0+plan[c].t<now+sec)c++;while(c<plan.length&&!raSafe(c))c++;return c}
+function raRewind(c,fresh,noKick){
+  if(c>plan.length)return false;const snap=c<plan.length?plan[c].snap:psClone(PS);
+  const later=[];for(let j=c;j<plan.length;j++)for(const it of plan[j].items)if(it.bi===0&&!later.includes(it.song)&&!snap.plays.some(p=>p.song===it.song))later.push(it.song);
+  RA.future=fresh===true?[]:later.concat(RA.future.filter(s=>!later.includes(s)));
+  plan.length=c;PS=psClone(snap);song=PS.song;
+  const T=RA.t0==null?Infinity:RA.t0+PS.t;disp=disp.filter(d=>d.t<T);
+  if(c<RA.cut){const r=Math.min(c,RA.next);RA.cut=r;RA.next=r;RA.gen++;RA.rw=fresh==='skip'?'skip':'soft';RA.urgent=true;RA.busy=0;RA.ready=new Map();RA.stage=0;RA.done=false;RA.ended=false}
+  if(!noKick)raKick();return true}
+function raSkip(){const c=raFirstSafeAfter(raMargin());if(!raRewind(c,'skip',true))return;try{raSkipAt()}finally{raKick()}}
+function raSkipAt(){
+  const S=PS;S.plays=S.plays.filter(p=>p.bi<p.end);if(!S.plays.length)return;
+  if(S.plays.length>1){S.plays[0].end=Math.min(S.plays[0].end,S.plays[0].bi+1);return}
+  const p=S.plays[0],nx=raTake();S.song=song=nx;
+  if(P.dj==='1'){const xf=Math.min(4,xfBars(p.song,nx)),dk=1-p.dk;S.pend.push({xf:[p.dk,dk,xf*240/S.clock]});S.xfLeft=xf;p.end=Math.min(p.end,p.bi+xf);S.plays.push({song:nx,dk,bi:0,end:nx.bars.length,xf});return}
+  S.plays=[{song:nx,dk:p.dk,bi:0,end:nx.bars.length}]}
+/* the next track in the timeline, if it is already planned */
+function raNextStart(){const now=AC.currentTime,cur=disp[0]&&disp[0].song;let seen=new Set(cur?[cur]:[]);
+  for(let j=0;j<plan.length;j++){if(RA.t0!=null&&RA.t0+plan[j].t+plan[j].d<now)continue;for(const it of plan[j].items){if(!seen.has(it.song)&&it.bi===0)return{j,song:it.song};seen.add(it.song)}}return null}
+function raUpNext(cur){const n=raNextStart();return n&&n.song!==cur?n.song:RA.future[0]||queued}
+/* when the next track changes (reroll, style or length changes), re-plan from where it starts if there is still time */
+function raReplanNext(){if(!RA.on)return null;const n=raNextStart();if(!n)return null;
+  if(RA.t0!=null&&RA.t0+plan[n.j].t<AC.currentTime+raMargin())return'late';let c=n.j;while(c<plan.length&&!raSafe(c))c++;raRewind(c,true);return'ok'}
+let raDirtyT=0;function raDirty(){if(!RA.on)return;clearTimeout(raDirtyT);raDirtyT=setTimeout(()=>{if(RA.on&&RA.t0!=null)raRewind(raFirstSafeAfter(raMargin()),false)},350)}
+async function raStart(){
+  const AX=window.AudioContext||window.webkitAudioContext;AC=new AX({latencyHint:'playback'});LE=null;LE2=null;
+  RA.on=true;RA.out=AC.createGain();RA.out.gain.value=P.vol;RA.bus=AC.createGain();RA.bus.connect(RA.out);RA.out.connect(AC.destination);
+  RA.an=AC.createAnalyser();RA.an.fftSize=2048;RA.an.smoothingTimeConstant=.7;RA.bus.connect(RA.an);
+  const k1=AC.createBiquadFilter(),k2=AC.createBiquadFilter();k1.type='highshelf';k1.frequency.value=1682;k1.gain.value=4;k2.type='highpass';k2.frequency.value=38;k2.Q.value=.5;
+  RA.kan=AC.createAnalyser();RA.kan.fftSize=2048;RA.bus.connect(k1);k1.connect(k2);k2.connect(RA.kan);RA.M={lim:{reduction:0},glue:{reduction:0}};
+  AC.resume();if(!song)song=makeSong(null);playing=true;setUI();$('npLabel').textContent='Rendering…';await calibrate(song);if(!playing||!AC)return;
+  plan=[];PS={plays:[{song,dk:0,bi:0,end:song.bars.length}],clock:P.dj==='1'?djBpm():song.bpm,t:0,ended:false,song,gs:{g:[1,0],l:[0,0]},xfLeft:0,pend:[]};
+  Object.assign(RA,{future:[],cut:0,next:0,gen:RA.gen+1,busy:0,ready:new Map(),stage:0,srcs:[],t0:null,done:false,ended:false,late:0,AHEAD:20});
+  disp=[];clockBpm=PS.clock;RA.w0=performance.now();timer=setInterval(raKick,250);raKick();setUI();andPlay()}
+
 /* =============== live player (one deck normally; two decks crossfading in DJ mode) =============== */
 let AC=null,LE=null,LE2=null,playing=false,song=null,queued=null,plays=[],nextT=0,timer=null,disp=[],shown=null,clockBpm=150;
 const decks=()=>[LE,LE2].filter(Boolean);
@@ -1163,13 +1275,14 @@ function crossfade(out,inn,T0,D){
   for(const [E,c,l0,l1] of [[out,co,0,-30],[inn,ci,-30,0]]){const g=E.deckG.gain,l=E.lowEQ.gain;g.cancelScheduledValues(Math.max(0,T0-.01));l.cancelScheduledValues(Math.max(0,T0-.01));
     g.setValueCurveAtTime(c,T0,D);l.setValueAtTime(l0,T0);const mid=T0+D/2;l.setValueAtTime(l0,mid);l.linearRampToValueAtTime(l1,mid+Math.min(.6,D/8))}}
 async function startPlay(){
+  if(raWanted())return raStart();
   /* a big output buffer gives the audio thread room to ride out heavy moments like the drop */
   const AX=window.AudioContext||window.webkitAudioContext;try{AC=new AX({latencyHint:P.buf==='large'?0.5:0.25})}catch(e){AC=new AX({latencyHint:'playback'})}LE=makeEngine(AC,true);LE2=null;
   AC.resume();if(!song)song=makeSong(null);kitFor(LE,song);playing=true;setUI();await calibrate(song);if(!playing||!AC)return;
   nextT=AC.currentTime+.15;disp=[];plays=[{song,deck:LE,bi:0,end:song.bars.length}];clockBpm=P.dj==='1'?djBpm():song.bpm;
   timer=setInterval(tick,25);tick();setUI();andPlay()}
 function andPlay(){const A=window.DropForgeAndroid;if(!A||!A.setPlaying)return;try{A.setPlaying(!!playing,shown?shown.name+' · '+shown.styleName:'Playing')}catch(e){}}
-function stopPlay(){playing=false;andPlay();clearInterval(timer);if(AC){AC.close();AC=null;LE=null;LE2=null}plays=[];disp=[];setUI();$('head').style.left='0';
+function stopPlay(){playing=false;andPlay();clearInterval(timer);RA.on=false;RA.gen++;clearTimeout(raDirtyT);if(AC){AC.close();AC=null;LE=null;LE2=null}plays=[];disp=[];setUI();$('head').style.left='0';
   $('npLabel').textContent='Ready';$('secNow').textContent='—';$('barNow').textContent='—';$('bassNow').textContent='—';drawStatic()}
 function upcoming(){if(!queued){queued=makeSong(song);calibrate(queued);decks().forEach(E=>kitFor(E,queued))}return queued}
 function tick(){
@@ -1189,7 +1302,7 @@ function tick(){
     disp.push({t:nextT,song:f.song,bi:f.bi,bd,mix:plays.length>1?{other:f===a?b.song:a.song,incoming:f===a}:null});
     for(const p of plays)p.bi++;nextT+=bd}
 }
-function skip(){if(!playing)return;
+function skip(){if(!playing)return;if(RA.on){raSkip();return}
   if(plays.length>1){plays[0].end=Math.min(plays[0].end,plays[0].bi+1);return}
   const p=plays[0],nx=upcoming();queued=null;song=nx;
   if(P.dj==='1'){const xf=Math.min(4,xfBars(p.song,nx)),E=p.deck===LE?deckB():LE;kitFor(E,nx);crossfade(p.deck,E,nextT,xf*240/clockBpm);p.end=Math.min(p.end,p.bi+xf);plays.push({song:nx,deck:E,bi:0,end:nx.bars.length,xf});return}
@@ -1265,18 +1378,18 @@ function draw(an){
   cx.drawImage(coverC,ccx-cs/2,ccy-cs/2,cs,cs);cx.strokeStyle=hexA('#ffffff',.85);cx.lineWidth=1.5;cx.strokeRect(ccx-cs/2,ccy-cs/2,cs,cs);
   cx.restore()}
 let lastPI=-1,lastHitSong=null,lastHitBi=-1;const kbuf=new Float32Array(2048),pbuf=new Float32Array(2048),msQ=[];let pkHold=0,lastMt=0;
-function meters(){if(!LE||!LE.kan)return;const now=performance.now(),dt=Math.min(.1,(now-(lastMt||now))/1000);lastMt=now;
+function meters(){const LE=RA.on?RA:LEv();if(!LE||!LE.kan)return;const now=performance.now(),dt=Math.min(.1,(now-(lastMt||now))/1000);lastMt=now;
   LE.kan.getFloatTimeDomainData(kbuf);let ms=0;for(let i=0;i<kbuf.length;i++)ms+=kbuf[i]*kbuf[i];ms/=kbuf.length;msQ.push([now,ms]);while(msQ.length&&now-msQ[0][0]>3000)msQ.shift();
   const avg=msQ.reduce((a,x)=>a+x[1],0)/msQ.length,lufs=-.691+10*Math.log10(2*avg+1e-12);
   LE.an.getFloatTimeDomainData(pbuf);let pk=0;for(let i=0;i<pbuf.length;i++)pk=Math.max(pk,Math.abs(pbuf[i]));const pdb=20*Math.log10(pk+1e-9);pkHold=Math.max(pdb,pkHold-dt*8);
   const gr=-LE.M.lim.reduction,gg=-LE.M.glue.reduction,pct=(v,lo,hi)=>Math.max(0,Math.min(100,(v-lo)/(hi-lo)*100))+'%';
   $('lufsBar').style.width=pct(lufs,-30,-4);$('lufsTxt').textContent=lufs>-60?lufs.toFixed(1)+' LUFS':'—';
   $('pkBar').style.width=pct(pkHold,-30,0);$('pkTxt').textContent=pkHold>-60?pkHold.toFixed(1)+' dB':'—';
-  $('grBar').style.width=pct(gr,0,12);const gfmt=x=>x<.05?'0.0 dB':'−'+x.toFixed(1)+' dB';$('grTxt').textContent=gfmt(gr);$('ggBar').style.width=pct(gg,0,12);$('ggTxt').textContent=gfmt(gg)}
+  $('grBar').style.width=pct(gr,0,12);const gfmt=x=>x<.05?'0.0 dB':'−'+x.toFixed(1)+' dB';$('grTxt').textContent=RA.on?'—':gfmt(gr);$('ggBar').style.width=pct(gg,0,12);$('ggTxt').textContent=RA.on?'—':gfmt(gg)}
 function loudnessOf(buf){const sr=buf.sampleRate,chs=[0,1].map(c=>{const x=buf.getChannelData(c),y=new Float32Array(x.length),a=biq('hs',1682,.7071,sr,4),b=biq('hp',38,.5,sr);for(let i=0;i<x.length;i++)y[i]=b(a(x[i]));return y});
   const B=Math.floor(sr*.4),H=Math.floor(sr*.1),bl=[];for(let s=0;s+B<=chs[0].length;s+=H){let z=0;for(const y of chs)for(let i=s;i<s+B;i++)z+=y[i]*y[i];bl.push(z/B)}
   const L=z=>-.691+10*Math.log10(z+1e-12);let g=bl.filter(z=>L(z)>-70);if(!g.length)return-70;const rel=L(g.reduce((a,z)=>a+z,0)/g.length)-10;g=g.filter(z=>L(z)>rel);return L(g.reduce((a,z)=>a+z,0)/g.length)}
-let lastDraw=0;
+let lastDraw=0;function LEv(){return LE}
 function frame(ts){
   const vgap=P.vis==='off'?250:P.vis==='light'?42:0,doDraw=ts-lastDraw>=vgap;if(doDraw)lastDraw=ts;
   if(playing&&AC&&doDraw){const now=AC.currentTime;while(disp.length>1&&disp[1].t<=now)disp.shift();const d=disp[0];
@@ -1288,8 +1401,8 @@ function frame(ts){
       const step=into*16,ev=B.bass.find(e=>step>=e.s&&step<e.s+e.len);const pt=ev&&d.song.patches[ev.p];
       $('bassNow').textContent=pt?pt.name:B.type==='drop'?'—':'Off';const pi=ev?ev.p:-1;
       if(pi!==lastPI){lastPI=pi;document.querySelectorAll('#pchips em').forEach(e=>e.classList.toggle('on',+e.dataset.i===pi))}
-      const up=queued;$('upNext').textContent=d.mix?(d.mix.incoming?'Mixing in: ':'Mixing out: ')+d.mix.other.name+' · '+d.mix.other.styleName+' · '+d.mix.other.cam+'A':up?'Up next: '+up.name+' · '+up.styleName+' · '+up.cam+'A':'Up next: '+(P.auto==='1'?'—':'stop')}
-    if(P.vis==='off')drawStatic();else draw(LE&&LE.an);meters()}
+      const up=RA.on?raUpNext(d.song):queued;$('upNext').textContent=d.mix?(d.mix.incoming?'Mixing in: ':'Mixing out: ')+d.mix.other.name+' · '+d.mix.other.styleName+' · '+d.mix.other.cam+'A':up?'Up next: '+up.name+' · '+up.styleName+' · '+up.cam+'A':'Up next: '+(P.auto==='1'?'—':'stop')}
+    if(P.vis==='off')drawStatic();else draw(RA.on?RA.an:LE&&LE.an);meters()}
   requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 
@@ -1324,7 +1437,7 @@ async function renderSong(s,onProg){
   feed(bd*2.5);const stepT=bd*2;
   for(let x=stepT;x<total-.1;x+=stepT){const at=x;oc.suspend(at).then(()=>{try{feed(at+bd*2.5)}catch(e){console.error(e);next++}onProg&&onProg(at/total);oc.resume()})}
   return oc.startRendering()}
-window.__forge={chordVoice,leadVoice,chopVoice,genChordSnd,renderSet,djBpm,webmBlob,_kit:(E,s)=>kitFor(E,s),live:()=>LE,calibrate,genSong,renderSong,wav,zip,P,makeSong,STY,loudnessOf,PRESETS,genPatch,bassVoice,makeEngine,rngFrom,_dbg:(oc,s)=>{const E=makeEngine(oc,false);for(let i=0;i<s.bars.length;i++)scheduleBar(E,s,i,.05+i*.1,s.bpm)}};
+window.__forge={ac:()=>AC,RA,raRender:(...a)=>raRender(...a),plan:()=>plan,chordVoice,leadVoice,chopVoice,genChordSnd,renderSet,djBpm,webmBlob,_kit:(E,s)=>kitFor(E,s),live:()=>LE,calibrate,genSong,renderSong,wav,zip,P,makeSong,STY,loudnessOf,PRESETS,genPatch,bassVoice,makeEngine,rngFrom,_dbg:(oc,s)=>{const E=makeEngine(oc,false);for(let i=0;i<s.bars.length;i++)scheduleBar(E,s,i,.05+i*.1,s.bpm)}};
 async function doExport(){
   const s=shown||song;if(!s)return;const b=$('exp'),pr=$('prog'),bar=pr.firstElementChild;b.disabled=true;pr.style.display='block';$('note').textContent='Rendering '+s.name+'…';
   try{const buf=await renderSong(s,p=>{bar.style.width=(p*100).toFixed(0)+'%';$('note').textContent='Rendering '+s.name+' · '+Math.round(p*100)+'%'});
@@ -1420,7 +1533,7 @@ const MIX=[['vol','Monitor vol.'],['drums','Drums'],['bass','Growl bass'],['sub'
 function slider(host,[k,lab,min=0,max=1,step=.01,fmt]){const id='s_'+k,w=document.createElement('div');w.className='ctl';
   w.innerHTML='<label for="'+id+'">'+lab+'</label><input type="range" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'"><output for="'+id+'"></output>';
   host.appendChild(w);const inp=w.querySelector('input'),out=w.querySelector('output');inp.value=P[k];
-  const upd=()=>{const v=+inp.value;P[k]=v;out.textContent=fmt?fmt(v):k==='bpm'?v:Math.round(v*100);inp.style.setProperty('--p',((v-min)/(max-min)*100)+'%');decks().forEach(E=>applyMix(E,false));save()};
+  const upd=()=>{const v=+inp.value;P[k]=v;out.textContent=fmt?fmt(v):k==='bpm'?v:Math.round(v*100);inp.style.setProperty('--p',((v-min)/(max-min)*100)+'%');decks().forEach(E=>applyMix(E,false));if(RA.on){if(k==='vol')RA.out.gain.value=P.vol;else if(k!=='djN')raDirty()}save()};
   inp.addEventListener('input',()=>{upd();if(k==='djN')djInfo();if(k[0]==='m'&&k!=='mBypass'){P.mPreset='custom';syncAll()}if(k in SDEF&&P.sPreset!=='custom'){P.sPreset='custom';syncAll()}if(k in XDEF&&P.xPreset!=='custom'){P.xPreset='custom';syncAll()}});upd();sliders[k]=()=>{inp.value=P[k];upd()}}
 const sliders={};const syncFns=[];const syncAll=()=>syncFns.forEach(f=>f());
 SOUND.forEach(c=>slider($('soundCtl'),c));MIX.forEach(c=>slider($('mixCtl'),c));
@@ -1432,21 +1545,21 @@ const syncTempo=()=>{$('s_bpm').disabled=P.tempoAuto==='1';djInfo()};
 slider($('djCtl'),['djN','Tracks',2,30,1,v=>String(v)]);
 {const host=$('djStyles');host.innerHTML=STYLE_IDS.map(s=>'<button data-s="'+s+'">'+esc(STY[s].n)+'</button>').join('');
   const sync=()=>{const l=djList();host.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(l.includes(b.dataset.s))))};syncFns.push(sync);
-  host.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;let l=djList();const s=b.dataset.s;l=l.includes(s)?l.filter(x=>x!==s):l.concat([s]);if(!l.length)l=[s];P.djStyles=l.join(',');sync();djInfo();save();queued=null});sync()}
+  host.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;let l=djList();const s=b.dataset.s;l=l.includes(s)?l.filter(x=>x!==s):l.concat([s]);if(!l.length)l=[s];P.djStyles=l.join(',');sync();djInfo();save();queued=null;raReplanNext()});sync()}
 let opusSupported=null;opusOK().then(v=>{opusSupported=v;if(!v){const w=document.querySelector('[data-k=djFmt] button[data-v=webm]');w.disabled=true;w.title='This browser cannot encode Opus';if(P.djFmt==='webm'){P.djFmt='wav';syncAll()}}djInfo()});
 function djInfo(){const tp=djBpm(),n=+P.djN,len={short:2.1,full:3,ext:4.2}[P.len]*(150/tp),xf=+P.djXf*240/tp/60,mins=Math.max(1,n*len-(n-1)*xf),mb=P.djFmt==='webm'?mins*1.45:mins*10.6;
   if($('djTempo'))$('djTempo').textContent='Set tempo '+tp+' BPM'+(P.tempoAuto==='0'?' (fixed)':' (from the selected styles)')+(P.dj==='1'?'. Style buttons in the Track panel are ignored while DJ mode is on.':'');
   if($('djEst'))$('djEst').textContent='About '+Math.round(mins)+' min, roughly '+(mb<10?mb.toFixed(1):Math.round(mb))+' MB. Uses your track length, ass throwing mode and master settings.'}
 document.querySelectorAll('.seg-ctl[data-k]').forEach(g=>{const k=g.dataset.k;const sync=()=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(P[k]))));syncFns.push(sync);
-  g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;P[k]=b.dataset.v;if(k==='perf')applyPerf();if(k==='dj'||k==='djXf'||k==='djFmt')djInfo();if(k==='dj')queued=null;if(k==='sPreset'&&SPRE[P[k]]){Object.assign(P,SPRE[P[k]]);for(const x in SDEF)sliders[x]()}if(k==='xPreset'&&XPRE[P[k]]){Object.assign(P,XPRE[P[k]]);for(const x in XDEF)sliders[x]()}if(k==='mPreset'&&PRESETS[P[k]]){Object.assign(P,PRESETS[P[k]]);for(const x in PRESETS.club)sliders[x]&&sliders[x]()}if(k==='mBypass')decks().forEach(E=>applyMix(E,false));sync();save();syncTempo();if(['style','len','key','tempoAuto','twerk'].includes(k))queued=null});sync()});
+  g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;P[k]=b.dataset.v;if(k==='perf')applyPerf();if(k==='dj'||k==='djXf'||k==='djFmt')djInfo();if(k==='dj')queued=null;if(k==='sPreset'&&SPRE[P[k]]){Object.assign(P,SPRE[P[k]]);for(const x in SDEF)sliders[x]()}if(k==='xPreset'&&XPRE[P[k]]){Object.assign(P,XPRE[P[k]]);for(const x in XDEF)sliders[x]()}if(k==='mPreset'&&PRESETS[P[k]]){Object.assign(P,PRESETS[P[k]]);for(const x in PRESETS.club)sliders[x]&&sliders[x]()}if(k==='mBypass')decks().forEach(E=>applyMix(E,false));sync();save();syncTempo();if(['style','len','key','tempoAuto','twerk','dj','djXf'].includes(k)){queued=null;raReplanNext()}else if(!['vis','buf','perf','eng','djFmt'].includes(k))raDirty()});sync()});
 syncTempo();
 $('sReset').addEventListener('click',()=>{Object.assign(P,SDEF);P.bpm=150;P.sPreset='custom';for(const x in SDEF)sliders[x]();sliders.bpm();syncAll();save()});
 $('xReset').addEventListener('click',()=>{Object.assign(P,XDEF);P.vol=1;P.xPreset='custom';for(const x in XDEF)sliders[x]();sliders.vol();syncAll();save()});
 const ks=$('key');ks.innerHTML='<option value="auto">Auto · Camelot moves</option>'+CAM.slice(1).map((c,i)=>'<option value="'+(i+1)+'">'+(i+1)+'A · '+c.n+' minor</option>').join('');
-ks.value=P.key;ks.addEventListener('change',()=>{P.key=ks.value;queued=null;save()});
+ks.value=P.key;ks.addEventListener('change',()=>{P.key=ks.value;queued=null;raReplanNext();save()});
 $('play').addEventListener('click',()=>{playing?stopPlay():startPlay()});
 $('skip').addEventListener('click',skip);
-$('regen').addEventListener('click',()=>{if(playing){queued=null;const s=upcoming();$('note').textContent='Up next is now '+s.name+' · '+s.styleName+' · '+s.cam+'A';return}
+$('regen').addEventListener('click',()=>{if(playing){if(RA.on&&raNextStart()&&RA.t0!=null&&RA.t0+plan[raNextStart().j].t<AC.currentTime+raMargin()){$('note').textContent='The next track is already starting.';return}queued=null;const s=upcoming();raReplanNext();$('note').textContent='Up next is now '+s.name+' · '+s.styleName+' · '+s.cam+'A';return}
   const s=makeSong(shown);calibrate(s);song=s;showSong(s)});
 function applyPerf(){const A=window.DropForgeAndroid;if(!A||!A.setPerformance)return;let r={};try{r=JSON.parse(A.setPerformance(P.perf==='1'))}catch(e){}
   const bits=[r.sustained?'steady CPU speed':'steady CPU speed not supported on this phone',r.priority?'high audio priority':'',r.wakeLock?'CPU kept awake':''].filter(Boolean);
