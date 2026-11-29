@@ -650,6 +650,7 @@ function genSong(o){
     drop:genChordSnd(r,'supersaw'),lead:{type:TW?pickW(r,[['vox',3],['whistle',2],['pluck',1]]):pickW(r,[['pluck',2],['bell',1.5],['supersaw',style==='melodic'?3:1],['chip',1],['whistle',.8],['vox',1.2]])},
     chop:{shift:TW?R(.82,1.02):R(1,1.18),wave:pick(r,['sawtooth','square']),vib:TW?R(4,14):R(0,12)},arp:r()<.5};
   const tex={intro:genTex(r,'intro',style,null,TW)};tex.break=genTex(r,'break',style,tex.intro.kind,TW);tex.outro=r()<.5?tex.intro:genTex(r,'intro',style,tex.intro.kind,TW);
+  snd.drop.noLo=1;/* the growls own the low end in drops */
   if(TW){snd.drop.cut=.45;snd.build.cut=(snd.build.cut||.7)*.6}
   for(const k of ['intro','break','outro']){snd[k]=tex[k].snd;if(tex[k].bell)snd[k+'b']=tex[k].bell}
   for(const k of ['intro','break','outro','build'])snd[k+'d']=snd[k];
@@ -660,7 +661,7 @@ function genSong(o){
   const song={id:o.seed,name:'',style,styleName:ST.n,cam:o.cam,mode:modeId,root,S,bpm,swing:TW?R(.08,.18):R(ST.swing[0],ST.swing[1]),sc:TW?R(.15,.28):R(.2,.45),twerk:TW,dly:pick(r,[.75,.5,1,2/3]),
     patches,kit,snd,tex,tpl,secs:[],bars:[],bfx:{mode:pickW(r,[['chorus',3],['flanger',2],['haas',1.5]]),rate:R(.08,.5)}};
   song.name=pick(r,W1)+' '+pick(r,W2);song.progs=[progA,progB,progD];
-  const vc=(prog,i,sndk,prev)=>{const d=prog[i%4];const t=chordTones(S,d,ext);return voiceLead(t,root+24+(snd[sndk].oct||0),prev)};
+  const vc=(prog,i,sndk,prev)=>{const d=prog[i%4];const t=chordTones(S,d,ext);const v=voiceLead(t,root+24+(snd[sndk].oct||0),prev);let lo=root+24+(snd[sndk].oct||0)+t[0];while(lo>=Math.min(...v))lo-=12;if(lo>=38)v.lo=lo;return v};
   const leadNotes=(i,motifOff)=>{const h=(i+motifOff)%4,m=h<2?motif:resp,off=(h%2)*16;return m.filter(n=>n.s>=off&&n.s<off+16).map(n=>({s:n.s-off,l:n.l,n:root+lreg+snap(MEL[n.i],S)}))};
   const arpNotes=(ch,rate)=>{const out=[];const pat=pick(r,[[0,1,2,1],[0,1,2,3],[0,2,1,2],[2,1,0,1]]);for(let s=0,i=0;s<16;s+=rate,i++)out.push({s,l:rate,n:ch[pat[i%4]%ch.length]+12});return out};
   let dropNo=0,prevCh=null,lastPal=null;const nSecs=secs.length;
@@ -1074,6 +1075,8 @@ function downer(E,t,d,v){const n=noiseSrc(E,t,d),bp=F(E,'bandpass',6000,1.4),g=E
 
 /* chords, leads, chops */
 function chordVoice(E,sd,t0,st,T,notes,open,vel,hits){
+  /* body: pads, saws, keys and organs get the chord root an octave under the voicing */
+  const loN=notes.lo&&!sd.noLo&&['pad','supersaw','piano','keys','choir','organ','stab'].includes(sd.type)?notes.lo:null;if(loN!=null)notes=notes.concat([loN]);
   const k=sd.type,g=E.G(0),filt=k==='choir'?null:F(E,'lowpass',300+open*(sd.cut||.7)*5000,.8);
   const tA=T(hits[0][0]),lh=hits[hits.length-1],tZ=T(lh[0])+lh[1]*st;
   const mods=[];
@@ -1085,14 +1088,14 @@ function chordVoice(E,sd,t0,st,T,notes,open,vel,hits){
   if(k==='choir'){const sum=E.G(1);VOW[sd.vow].slice(0,3).forEach((fq,j)=>{const bp=F(E,'bandpass',fq,j?8:5),bg=E.G([1.8,1.1,.6][j]);pre.connect(bp);bp.connect(bg);bg.connect(sum)});tail=sum}
   else{pre.connect(filt);tail=filt}
   tail.connect(g);
-  for(const n of notes){const f=mtof(n+(sd.oct||0));
-    if(k==='supersaw'||k==='pad'){const N=sd.n;for(let i=0;i<N;i++){const o=O(E,'sawtooth',f,tA,tZ,N>1?(i/(N-1)-.5)*2*sd.det:0),og=E.G(.22/Math.sqrt(N)/Math.sqrt(notes.length));o.connect(og);og.connect(to())}}
-    else if(k==='keys'){const o=O(E,'triangle',f,tA,tZ),og=E.G(.32/Math.sqrt(notes.length));o.connect(og);og.connect(pre);const q=O(E,'square',f,tA,tZ,4),qg=E.G(.06);q.connect(qg);qg.connect(pre)}
-    else if(k==='piano'||k==='bell'){const c=O(E,'sine',f,tA,tZ),m=O(E,'sine',f*sd.ratio,tA,tZ),mg=E.G(0);m.connect(mg);mg.connect(c.frequency);mods.push({g:mg,f});const og=E.G(.4/Math.sqrt(notes.length));c.connect(og);og.connect(pre)}
-    else if(k==='choir'){const o=O(E,'sawtooth',f,tA,tZ,(Math.random()-.5)*10),og=E.G(.35/Math.sqrt(notes.length));o.connect(og);og.connect(to())}
-    else if(k==='stab'){const o=O(E,sd.wave,f,tA,tZ),og=E.G(.25/Math.sqrt(notes.length));o.connect(og);og.connect(pre)}
-    else if(k==='organ'){[[1,.5],[2,.3],[3,.15]].forEach(([m,a])=>{const o=O(E,'sine',f*m,tA,tZ),og=E.G(a/Math.sqrt(notes.length));o.connect(og);og.connect(pre)})}
-    else if(k==='pluck'){const o=O(E,'sawtooth',f,tA,tZ,6),og=E.G(.25/Math.sqrt(notes.length));o.connect(og);og.connect(pre)}}
+  for(const n of notes){const f=mtof(n+(sd.oct||0)),w=n===loN?1.6:1;
+    if(k==='supersaw'||k==='pad'){const N=sd.n;for(let i=0;i<N;i++){const o=O(E,'sawtooth',f,tA,tZ,N>1?(i/(N-1)-.5)*2*sd.det:0),og=E.G(.22/Math.sqrt(N)/Math.sqrt(notes.length)*w);o.connect(og);og.connect(to())}}
+    else if(k==='keys'){const o=O(E,'triangle',f,tA,tZ),og=E.G(.32/Math.sqrt(notes.length)*w);o.connect(og);og.connect(pre);const q=O(E,'square',f,tA,tZ,4),qg=E.G(.06);q.connect(qg);qg.connect(pre)}
+    else if(k==='piano'||k==='bell'){const c=O(E,'sine',f,tA,tZ),m=O(E,'sine',f*sd.ratio,tA,tZ),mg=E.G(0);m.connect(mg);mg.connect(c.frequency);mods.push({g:mg,f});const og=E.G(.4/Math.sqrt(notes.length)*w);c.connect(og);og.connect(pre)}
+    else if(k==='choir'){const o=O(E,'sawtooth',f,tA,tZ,(Math.random()-.5)*10),og=E.G(.35/Math.sqrt(notes.length)*w);o.connect(og);og.connect(to())}
+    else if(k==='stab'){const o=O(E,sd.wave,f,tA,tZ),og=E.G(.25/Math.sqrt(notes.length)*w);o.connect(og);og.connect(pre)}
+    else if(k==='organ'){[[1,.5],[2,.3],[3,.15]].forEach(([m,a])=>{const o=O(E,'sine',f*m,tA,tZ),og=E.G(a/Math.sqrt(notes.length)*w);o.connect(og);og.connect(pre)})}
+    else if(k==='pluck'){const o=O(E,'sawtooth',f,tA,tZ,6),og=E.G(.25/Math.sqrt(notes.length)*w);o.connect(og);og.connect(pre)}}
   for(const m of mods)for(const [s] of hits){const a=T(s);const ix=Math.min(sd.idx,sd.type==='bell'?1.6:2);m.g.gain.setValueAtTime(m.f*ix,a);m.g.gain.setTargetAtTime(m.f*ix*.08,a,sd.dec/2)}
   g.connect(E.b.chords.i);const rv=E.G(sd.rev);g.connect(rv);rv.connect(E.rvIn);if(sd.dly>.02){const dv=E.G(sd.dly);g.connect(dv);dv.connect(E.dlIn)}}
 function leadVoice(E,sd,t,d,note,vel){
@@ -1108,6 +1111,9 @@ function leadVoice(E,sd,t,d,note,vel){
     for(const [ty,dt] of types){const o=O(E,ty,f,t,end,dt);vg.connect(o.detune);const og=E.G(1/types.length);o.connect(og);og.connect(pre)}
     tail.connect(g)}
   g.connect(E.b.lead.i);const dv=E.G(.3);g.connect(dv);dv.connect(E.dlIn);const rv=E.G(.25);g.connect(rv);rv.connect(E.rvIn)}
+/* lead layers: an octave under for weight and a parallel third under for harmony; the chip lead stays a single square */
+function leadLayers(type,id){return{pluck:id%3?['oct','third']:['oct'],supersaw:id%3?['oct','third']:['oct'],bell:['oct'],vox:['oct'],whistle:['third'],chip:[]}[type]||[]}
+function diaStep(S,root,n,steps){const rel=n-root;for(let i=-21;i<70;i++)if(sc(S,i)===rel)return root+sc(S,i+steps);return null}
 function chopVoice(E,sd,t,d,note,vow,bend,q=1){
   const f=mtof(note),g=envG(E,t,t+d,.5*q,.006,Math.min(.04,d*.3)),pre=E.G(.6),sum=E.G(1);
   for(const [ty,dt] of [[sd.wave,0],['square',8]]){const o=E.ctx.createOscillator();o.type=ty;o.detune.value=dt;
@@ -1136,7 +1142,10 @@ function scheduleBar(E,song,bi,t0,bpm){
   if(P.chordsOn==='1'&&B.parts)for(const pt of B.parts){const hits=pt.hits.filter(h=>h[0]<end).map(([s,l])=>[s,Math.min(l,end-s)]).filter(h=>h[1]>0);
     const sd=song.snd[pt.snd];if(!hits.length||!sd)continue;const dr=pt.snd==='drop';
     chordVoice(E,sd,t0,st,T,pt.n,dr?.85:(B.open??.5),(dr?.6:.8)*(B.chv||1)*(pt.v||1)*((song.cnorm||{})[pt.snd.replace(/b$/,'')]||1),hits)}
-  if(B.lead&&(P.leadMode==='more'||(P.leadMode==='light'&&B.leadTier===1)))for(const n of B.lead)if(n.s<end)leadVoice(E,song.snd.lead,T(n.s),Math.min(n.l,end-n.s)*st,n.n,.9);
+  if(B.lead&&(P.leadMode==='more'||(P.leadMode==='light'&&B.leadTier===1))){const L=song.snd.lead,lay=leadLayers(L.type,song.id);
+    for(const n of B.lead)if(n.s<end){const tt=T(n.s),dd=Math.min(n.l,end-n.s)*st;leadVoice(E,L,tt,dd,n.n,lay.length?.8:.9);
+      if(lay.includes('oct'))leadVoice(E,L,tt,dd,n.n-12,.42);
+      if(lay.includes('third')){const h=diaStep(song.S,song.root,n.n,-2);if(h!=null)leadVoice(E,L,tt,dd,h,.45)}}}
   if(P.chopsOn==='1'){for(const c of B.chops||[])if(c.s<end)chopVoice(E,song.snd.chop,T(c.s),Math.min(c.l,end-c.s)*st,c.n,c.v,c.b,c.q);
     if(B.preChop)chopVoice(E,song.snd.chop,T(B.preChop.s),B.cut*st*.9,B.preChop.n,B.preChop.v,0)}
   const dk=[...duck].sort((a,b)=>a-b);
