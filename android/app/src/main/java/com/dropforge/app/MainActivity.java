@@ -3,6 +3,7 @@ package com.dropforge.app;
 import android.app.Activity;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -31,6 +32,7 @@ public class MainActivity extends Activity {
     private final HashMap<String, OutputStream> outs = new HashMap<>();
     private final HashMap<String, String> where = new HashMap<>();
     private PowerManager.WakeLock wake;
+    private boolean perfOn = false, askedNotify = false, playingNow = false;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -76,6 +78,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (wake != null && wake.isHeld()) wake.release();
+        stopService(new Intent(this, PlaybackService.class));
         web.destroy();
         super.onDestroy();
     }
@@ -87,9 +90,10 @@ public class MainActivity extends Activity {
         public String setPerformance(final boolean on) {
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
             final boolean sustained = Build.VERSION.SDK_INT >= 24 && pm != null && pm.isSustainedPerformanceModeSupported();
+            perfOn = on;
             runOnUiThread(() -> {
                 if (sustained) getWindow().setSustainedPerformanceMode(on);
-                if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !on);
+                if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !on && !playingNow);
             });
             try {
                 if (on) {
@@ -103,6 +107,30 @@ public class MainActivity extends Activity {
                 }
             } catch (Exception ignored) { }
             return "{\"sustained\":" + sustained + ",\"priority\":" + (Build.VERSION.SDK_INT >= 26) + ",\"wakeLock\":" + (wake != null && wake.isHeld()) + ",\"sdk\":" + Build.VERSION.SDK_INT + "}";
+        }
+
+        /** Called by the page when playback starts or stops, and when the track changes. */
+        @JavascriptInterface
+        public void setPlaying(final boolean on, final String title) {
+            playingNow = on;
+            runOnUiThread(() -> {
+                Intent i = new Intent(MainActivity.this, PlaybackService.class);
+                if (on) {
+                    i.putExtra("title", title);
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED && !askedNotify) {
+                        askedNotify = true;
+                        requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
+                    }
+                    try {
+                        if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+                    } catch (Exception ignored) { }
+                    // keep the audio renderer at high priority even when the screen is off
+                    if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+                } else {
+                    stopService(i);
+                    if (Build.VERSION.SDK_INT >= 26 && !perfOn) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true);
+                }
+            });
         }
 
         @JavascriptInterface
