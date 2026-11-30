@@ -338,7 +338,7 @@ function voiceLead(tones,base,prev){let best=null,bs=1e9;
 /* =============== styles =============== */
 const STY={
  brostep:{n:'Brostep',bpm:[140,150],modes:[['minor',5],['phrygian',2],['harmonic',1.2]],np:[4,6],chops:.85,swing:[0,.03],
-  kinds:[['formant',4],['fm',3],['screech',3],['yoi',2.5],['metal',2],['laser',1.5],['wob',1.5],['neuro',1]],tpl:[['classic',3],['cold',2],['fake',2.5],['triple',1.5]],
+  kinds:[['formant',4],['fm',3],['scream',2.5],['screech',3],['yoi',2.5],['metal',2],['laser',1.5],['wob',1.5],['neuro',1]],tpl:[['classic',3],['cold',2],['fake',2.5],['triple',1.5]],
   sw:[['dnb',1],['fourfour',1],['riddim',1],['none',2]],divs:[[0,1.2],[.5,.4],[1,1.5],[2,3],[3,2],[4,2],[6,1],[8,.8]],fills:[['run',2],['climb',2],['stutter',2],['tape',1.5],['chop',2],['dive',1.5]],
   ext:[['',4],['7',1],['sus2',1]],hats:[['8',3],['16',2],['off',1.5]],melody:'hook'},
  riddim:{n:'Riddim',bpm:[140,150],modes:[['phrygian',3],['minor',2]],np:[2,3],chops:.3,swing:[0,.02],
@@ -346,11 +346,11 @@ const STY={
   sw:[['none',3],['fourfour',.5]],divs:[[1.5,3],[3,4],[6,1.5],[.75,1]],fills:[['stutter',3],['silence',2],['tape',1.5]],
   ext:[['',4],['sus2',1]],hats:[['off',3],['sparse',3],['8',1]],melody:'sparse'},
  melodic:{n:'Melodic',bpm:[140,150],modes:[['minor',5],['dorian',2]],np:[3,4],chops:.9,swing:[0,.02],
-  kinds:[['formant',3],['fm',2],['wob',2],['yoi',2],['reese',1.5],['screech',1]],tpl:[['melodic',4],['classic',2],['fake',1]],
+  kinds:[['formant',3],['fm',2],['wob',2],['yoi',2],['reese',1.5],['screech',1],['scream',.8]],tpl:[['melodic',4],['classic',2],['fake',1]],
   sw:[['none',3],['dnb',.7]],divs:[[0,1],[1,2],[2,3],[3,2],[4,1]],fills:[['climb',2],['chop',3],['dive',2]],
   ext:[['add9',3],['7',2],['',2],['sus2',1.5]],hats:[['8',3],['16',1],['off',2]],melody:'emotive'},
  tearout:{n:'Tearout',bpm:[148,155],modes:[['phrygian',3],['harmonic',2],['minor',2]],np:[5,7],chops:.25,swing:[0,.01],
-  kinds:[['metal',4],['screech',3],['fm',3],['neuro',3],['formant',2],['laser',2]],tpl:[['classic',2],['cold',2],['triple',2.5]],
+  kinds:[['metal',4],['scream',2],['screech',3],['fm',3],['neuro',3],['formant',2],['laser',2]],tpl:[['classic',2],['cold',2],['triple',2.5]],
   sw:[['riddim',1],['dnb',1],['none',2]],divs:[[0,2],[2,1],[4,3],[6,2],[8,2]],fills:[['stutter',3],['run',2],['climb',2],['dive',2],['tape',1]],
   ext:[['',4]],hats:[['16',3],['8',2]],melody:'sparse'},
  classic:{n:'Classic UK',bpm:[138,142],modes:[['minor',3],['dorian',2],['phrygian',1]],np:[2,3],chops:.35,swing:[.1,.28],
@@ -358,16 +358,16 @@ const STY={
   sw:[['none',4]],divs:[[.5,1],[1,3],[1.5,1.5],[2,3],[3,2],[4,1.5]],fills:[['none',3],['dive',1],['run',1]],
   ext:[['',3],['7',2]],hats:[['shuffle',4],['off',1]],melody:'sparse'},
  drumstep:{n:'Drumstep',bpm:[170,175],modes:[['minor',3],['harmonic',1],['phrygian',1]],np:[3,5],chops:.6,swing:[0,.02],
-  kinds:[['neuro',3],['reese',3],['fm',2],['formant',2],['screech',1.5],['laser',1]],tpl:[['classic',3],['fake',1.5],['triple',1]],
+  kinds:[['neuro',3],['reese',3],['fm',2],['formant',2],['scream',1],['screech',1.5],['laser',1]],tpl:[['classic',3],['fake',1.5],['triple',1]],
   sw:[['half',1.5],['none',2]],divs:[[0,1],[1,2],[2,3],[4,2],[6,1]],fills:[['run',2],['stutter',2],['dive',1.5]],
   ext:[['',3],['7',1]],hats:[['8',3],['16',1]],melody:'hook'},
  trap:{n:'Hybrid trap',bpm:[140,150],modes:[['harmonic',2],['minor',2],['phrygian',1]],np:[3,4],chops:.7,swing:[0,.04],
-  kinds:[['808',5],['formant',2],['fm',2],['screech',2],['laser',1.5],['metal',1]],tpl:[['classic',3],['fake',1.5],['cold',1.5]],
+  kinds:[['808',5],['formant',2],['fm',2],['scream',1],['screech',2],['laser',1.5],['metal',1]],tpl:[['classic',3],['fake',1.5],['cold',1.5]],
   sw:[['none',3],['half',1]],divs:[[0,2],[2,2],[3,1.5],[4,1]],fills:[['chop',3],['dive',2],['stutter',1.5]],
   ext:[['',3],['7',1]],hats:[['trap',5]],melody:'hook'}};
 
 /* =============== sound design generators =============== */
-const KNAME={wob:'Wobble',riddim:'Riddim',fm:'FM growl',formant:'Formant growl',yoi:'Yoi',reese:'Reese',screech:'Screech',laser:'Laser',metal:'Metal',neuro:'Neuro',square:'Square wob','808':'808'};
+const KNAME={scream:'Scream',wob:'Wobble',riddim:'Riddim',fm:'FM growl',formant:'Formant growl',yoi:'Yoi',reese:'Reese',screech:'Screech',laser:'Laser',metal:'Metal',neuro:'Neuro',square:'Square wob','808':'808'};
 function stack(r,types,n,det){const R=Rr(r);const o=[];for(let i=0;i<n;i++)o.push({t:pickW(r,types),m:1,det:n===1?0:(i/(n-1)-.5)*2*det,g:1/Math.sqrt(n)});return o}
 function vows(r,n){const v=[];while(v.length<n){const x=pick(r,'uoaei');if(v[v.length-1]!==x)v.push(x)}return v}
 function genPatch(r,kind){
@@ -386,9 +386,10 @@ function genPatch(r,kind){
     case 'reese':{const n=3+Math.floor(r()*3);p.src=stack(r,[[S,1]],n,R(10,35));p.f={m:r()<.5?'notch':'lp',lo:R(220,400),hi:R(900,3000),q:R(1.5,5)};p.rate=.5;p.pre=null;p.post=['tanh',R(1.5,3.5)];break}
     case 'neuro':p.src=stack(r,[[S,1]],2,R(8,20));p.fm={r:pick(r,[1,2,.5]),lo:R(.05,.3),hi:R(1,4)};p.f={m:pick(r,['notch','bp']),lo:R(300,600),hi:R(2000,5000),q:R(2,7)};p.post=['fold',R(1.5,3.5)];break;
     case 'screech':p.oct=pick(r,[12,24,12,19]);p.src=stack(r,[[S,2],[Q,1]],2+Math.floor(r()*2),R(8,20));p.pre=['fold',R(3,6)];p.f={m:'bp',lo:R(600,1200),hi:R(3000,6000),q:R(1.5,6)};p.hp=R(300,800);p.post=['tanh',R(1.5,3)];p.lvl=.42;p.verb=.15;break;
-    case 'laser':p.src=[{t:pick(r,[Q,S]),m:1,det:0,g:.7},{t:S,m:pick(r,[1,2]),det:R(0,15),g:.5}];p.pd={r:R(6,16),t:R(.08,.25)};p.f={m:'lp',lo:R(3000,6000),hi:R(6000,9000),q:1};p.post=['tanh',R(2,4)];p.lvl=.4;p.verb=.12;break;
+    case 'laser':p.src=stack(r,[[S,1]],3,R(10,22));p.src.push({t:S,m:2,det:R(5,15),g:.35});p.pd={r:R(3,6),t:R(.12,.3)};p.pre=['tanh',R(2,3.5)];p.f={m:'bp',lo:R(900,1400),hi:R(2200,3500),q:R(2.5,4.5)};p.post=['fold',R(2,3.2)];p.hp=R(200,350);p.lvl=.42;p.verb=.15;break;
     case 'metal':p.src=[{t:S,m:1,det:0,g:.8},{t:pick(r,[Q,S]),m:1,det:R(3,12),g:.5}];p.am={r:pick(r,[1.41,2.76,3.17,.71,1.59]),d:R(.4,1)};
       p.f={m:'comb',k:pick(r,[1,2,.5]),fb:R(.5,.85),lo:R(400,900),hi:R(3000,7000),q:R(.7,3)};p.post=['fold',R(1.5,3.5)];break;
+    case 'scream':p.src=stack(r,[[S,1]],3,R(10,20));p.fm={r:pick(r,[1,2,1]),lo:R(.05,.2),hi:R(1.2,2.6)};p.pre=['fold',R(3,5)];p.f={m:'lp',lo:R(1300,1700),hi:R(3000,4500),q:R(10,15)};p.post=['fold',R(3.5,5)];p.hp=R(250,400);p.top=16000;p.lvl=.45;p.verb=.1;break;
     case '808':p.src=[{t:'sine',m:1,det:0,g:1},{t:'triangle',m:1,det:0,g:.15}];p.pd={r:R(1.8,3),t:R(.03,.07)};p.pre=['tanh',R(1.5,4)];p.f={m:'lp',lo:900,hi:2200,q:.7};p.bus='sub';p.lvl=.85;p.noSub=1;break;
   }
   if(['wob','fm','formant','yoi','neuro','riddim','reese','square'].includes(kind)&&r()<.75)p.wt={w:Math.floor(r()*4),lo:R(.05,.2),hi:R(.35,.7)};
@@ -643,7 +644,7 @@ function genSong(o){
   const modeId=pickW(r,TW?[['phrygian',4],['harmonic',3],['minor',2]]:ST.modes),S=MODES[modeId].s;const pc=CAM[o.cam].pc,root=28+((pc-4+12)%12);
   const bpm=o.bpm||(TW?Math.round(R(140,150)):Math.round(R(ST.bpm[0],ST.bpm[1])));
   const np=ST.np[0]+Math.floor(r()*(ST.np[1]-ST.np[0]+1));
-  const kw=TW?ST.kinds.map(([k,w])=>[k,k==='screech'||k==='laser'||k==='neuro'?w*.35:w]).concat([['808',4]]):ST.kinds;
+  const kw=TW?ST.kinds.map(([k,w])=>[k,k==='screech'||k==='laser'||k==='neuro'||k==='scream'?w*.35:w]).concat([['808',4]]):ST.kinds;
   const kinds=TW?['808']:[];while(kinds.length<np){const k=pickW(r,kw);if(kinds.filter(x=>x===k).length<2)kinds.push(k)}
   const patches=kinds.map(k=>genPatch(r,k));const seen={};patches.forEach(p=>{seen[p.name]=(seen[p.name]||0)+1;if(seen[p.name]>1)p.name+=' '+['','','II','III'][seen[p.name]]});
   const kit=genKit(r,style,TW);const ext=pickW(r,TW?[['7',4],['',2],['sus2',1.5]]:ST.ext);
@@ -665,6 +666,7 @@ function genSong(o){
   const vc=(prog,i,sndk,prev)=>{const d=prog[i%4];const t=chordTones(S,d,ext);const v=voiceLead(t,root+24+(snd[sndk].oct||0),prev);let lo=root+24+(snd[sndk].oct||0)+t[0];while(lo>=Math.min(...v))lo-=12;if(lo>=38)v.lo=lo;return v};
   const leadNotes=(i,motifOff)=>{const h=(i+motifOff)%4,m=h<2?motif:resp,off=(h%2)*16;return m.filter(n=>n.s>=off&&n.s<off+16).map(n=>({s:n.s-off,l:n.l,n:root+lreg+snap(MEL[n.i],S)}))};
   const arpNotes=(ch,rate)=>{const out=[];const pat=pick(r,[[0,1,2,1],[0,1,2,3],[0,2,1,2],[2,1,0,1]]);for(let s=0,i=0;s<16;s+=rate,i++)out.push({s,l:rate,n:ch[pat[i%4]%ch.length]+12});return out};
+  const dr2=rngFrom((o.seed^0x9e3779b9)>>>0),punch=pickW(dr2,[['lead',2],['chord',2],['both',1.5]]),dropLead=dr2()<({brostep:.55,melodic:.7,drumstep:.5,trap:.45,classic:.25,tearout:.25,riddim:.1}[style]??.4)*(TW?.6:1),dReg=root<34?48:36;
   let dropNo=0,prevCh=null,lastPal=null;const nSecs=secs.length;
   secs.forEach((sec,si)=>{
     const {type,n,f}=sec;let label=type[0].toUpperCase()+type.slice(1);
@@ -698,7 +700,7 @@ function genSong(o){
       let hiP=-1,hiMode='none';
       if(r()<({brostep:.6,tearout:.55,drumstep:.45,trap:.45,classic:.35,melodic:.35,riddim:.2}[style]??.4)*(TW?.5:1)){
         const cand=patches.map((p,i)=>i).filter(i=>i!==lead&&['formant','yoi','fm','wob','neuro','metal','screech','square'].includes(patches[i].kind));
-        if(cand.length)hiP=pick(r,cand);else{const np=genPatch(r,pick(r,['formant','yoi','fm']));if(patches.some(p=>p.name===np.name))np.name+=' II';patches.push(np);hiP=patches.length-1}
+        const scr=patches.findIndex(p=>p.kind==='scream');if(scr>=0&&scr!==lead)hiP=scr;else if(cand.length&&r()<.4)hiP=pick(r,cand);else{const np=genPatch(r,TW?pick(r,['formant','yoi']):pick(r,['scream','scream','yoi','formant']));if(patches.some(p=>p.name===np.name))np.name+=' II';patches.push(np);hiP=patches.length-1}
         hiMode=pickW(r,[['answer',3],['lastbar',1.5],['both',1]])}
       const hiUp=(e,pi)=>{const up=(patches[pi].oct||0)>=12?0:12;return{...e,p:pi,n:e.n+up,g:e.g!=null?e.g+up:e.g,hv:.8,div:patches[pi].kind==='laser'||patches[pi].kind==='808'?0:e.div}};
       const fills=TW?[['chop',3],['silence',2.5],['dive',2],['stutter',1.5]]:ST.fills;
@@ -709,6 +711,13 @@ function genSong(o){
         if(hiP>=0&&(hiMode==='lastbar'||hiMode==='both')&&i%8===7)B.bass=B.bass.map(e=>hiUp(e,e.p));
         if(i%4===3){const fk=pickW(r,fills);B.bass=bassFill(r,B.bass,ph.X,fk,B);drumFill(r,B,style);if(B.tape)B.dr=B.dr.filter(d=>d.s<B.tape)}
         if(i===0){B.crash=1;B.impact=f.cold?0:1;if(f.cold)B.crash=1}
+        /* punch-ins: short lead notes or chord stabs that only land in the gaps between growls, never held under them */
+        if(dropLead&&!B.lead&&i%2===1){const busy=x=>B.bass.some(e=>x>=e.s-.01&&x<e.s+e.len);const gaps=[];for(let x=0;x<16;x++)if(!busy(x))gaps.push(x);
+          const hits=gaps.filter(x=>x%2===0||dr2()<.25).slice(0,3),ln=leadNotes(i,0);
+          for(const x of hits){const room=busy(x+1)?.75:1.5;
+            if(punch==='lead'||(punch==='both'&&dr2()<.5)){const near=ln.length?ln.reduce((a,c)=>Math.abs(c.s-x)<Math.abs(a.s-x)?c:a):{n:root+lreg};(B.lead=B.lead||[]).push({s:x,l:Math.min(.75,room),n:near.n-lreg+dReg})}
+            else (B.parts=B.parts||[]).push({n:vc(progD,i,'drop',null),hits:[[x,Math.min(1,room)]],snd:'drop'})}
+          if(B.lead)B.leadTier=1}
         if(i===swAt&&i>0){B.crash=1;B.impact=1}
         if(i%8===0&&i>0)B.crash=1;
         if(style==='melodic'||(style==='drumstep'&&r()<.3)){const dn=vc(progD,i,'drop',prevCh);prevCh=dn;const dh=B.bass.filter(e=>e.len>=1).map(e=>[e.s,e.len]);if(dh.length)B.parts=[{n:dn,hits:dh,snd:'drop'}]}
@@ -835,7 +844,7 @@ function makeEngine(ctx,live,shared){
   else{E.mIn=G();E.mIn.channelCount=2;E.mIn.channelCountMode='explicit';E.deckG.connect(E.mIn);
   const M={};E.M=M;M.wet=G(1);M.dry=G(0);
   const trim=G(.42),hp1=BQ('highpass',25,.54),hp2=BQ('highpass',25,1.31);
-  M.low=BQ('lowshelf',110,.7,0);M.mid=BQ('peaking',1200,.8,0);M.high=BQ('highshelf',8000,.7,0);
+  M.low=BQ('lowshelf',110,.7,0);M.mid=BQ('peaking',1400,.6,0);M.high=BQ('highshelf',6000,.7,0);
   chain(E.mIn,M.wet,trim,hp1,hp2,M.low,M.mid,M.high);
   const spl=ctx.createChannelSplitter(2),mrg=ctx.createChannelMerger(2);M.high.connect(spl);
   const lM=G(.5),rM=G(.5),lS=G(.5),rS=G(-.5),mid=G(),side=G();spl.connect(lM,0);spl.connect(rM,1);spl.connect(lS,0);spl.connect(rS,1);
@@ -922,10 +931,11 @@ const clipCache={};function clipCurve(ceilDb){const k=Math.round(ceilDb*20);if(c
 function applyMix(E,now){
   const set=(p,v)=>{if(now)p.value=v;else p.setTargetAtTime(v,E.ctx.currentTime,.05)};
   if(E.dimW){set(E.dimW.gain,P.bwid*.55);set(E.dimDry.gain,1-P.bwid*.15);set(E.bSp.gain,P.bsp*.5)}
-  if(E.live)set(E.out.gain,P.vol);if(E.ottD){E.ottD.forEach(g=>set(g.gain,1-P.ott*.5));E.ottW.forEach(g=>set(g.gain,P.ott))}set(E.dPar.gain,P.dPunch*.7);set(E.roomIn.gain,P.dRoom*.55);set(E.b.drums.v.gain,P.drums*(window.__dg||1));set(E.b.bass.v.gain,P.bass*(window.__bg||1.12));set(E.b.sub.v.gain,P.sub*(window.__sg||1.2));
+  if(E.live)set(E.out.gain,P.vol);if(E.ottD){E.ottD.forEach(g=>set(g.gain,1-P.ott*.5));E.ottW.forEach(g=>set(g.gain,P.ott))}set(E.dPar.gain,P.dPunch*.7);set(E.roomIn.gain,P.dRoom*.55);set(E.b.drums.v.gain,P.drums*(window.__dg||1));set(E.b.bass.v.gain,P.bass*(window.__bg||1.6));set(E.b.sub.v.gain,P.sub*(window.__sg||1.05));
   set(E.b.chords.v.gain,P.chords*.8);set(E.b.lead.v.gain,P.lead*1.25);set(E.b.vox.v.gain,P.vox*1.25);set(E.b.fx.v.gain,P.fx*.9);set(E.rvOut.gain,P.rev*1.1);set(E.dlo.gain,.25+P.rev*.5);
   const M=E.M,mb=P.mMb,bt=[-4-20*mb,-4-22*mb,-4-20*mb],br=1+3*mb;
-  set(M.low.gain,P.mLow);set(M.mid.gain,P.mMid);set(M.high.gain,P.mHigh);set(M.width.gain,P.mWidth);
+  /* reference tilt: matched to a 2010 Skrillex drop, less low-mid weight, more mids and air; the Low/Mid/High knobs work on top of it */
+  set(M.low.gain,P.mLow-2);set(M.mid.gain,P.mMid+3);set(M.high.gain,P.mHigh+3);set(M.width.gain,P.mWidth);
   M.bands.forEach((c,i)=>{set(c.threshold,bt[i]);set(c.ratio,br);set(M.bmk[i].gain,dbg(-mkDb(bt[i],br)))});
   const gt=-4-16*P.mGlue,gr=1.5+2.5*P.mGlue;set(M.glue.threshold,gt);set(M.glue.ratio,gr);set(M.glueMk.gain,dbg(-mkDb(gt,gr)));
   M.tape.curve=driveCurve(P.mTape);set(M.loud.gain,dbg(P.mLoud));set(M.ceil.gain,dbg(P.mCeil+2));M.clip.curve=clipCurve(P.mCeil);
@@ -959,7 +969,7 @@ function pitchAuto(pr,f,ev,t,d,from,pd,fl=0){
 }
 function bassVoice(E,pt,ev,t,d,bpm){
   if(d<.015)return;
-  if(ev.subOnly){let nn=ev.n;while(nn>40)nn-=12;const s=E.ctx.createOscillator();s.type='sine';s.frequency.setValueAtTime(mtof(nn),t);s.start(t);s.stop(t+d+.03);const g=envG(E,t,t+d,.75,.006,.05);s.connect(g);g.connect(E.b.sub.i);return}
+  if(ev.subOnly){let nn=ev.n;while(nn>36)nn-=12;const s=E.ctx.createOscillator();s.type='sine';s.frequency.setValueAtTime(mtof(nn),t);s.start(t);s.stop(t+d+.03);const g=envG(E,t,t+d,.75,.006,.05);s.connect(g);g.connect(E.b.sub.i);return}
   const t1=t+d,ag=P.aggr,wb=P.wob,oct=pt.oct||0;let sn=ev.n;while(sn>40)sn-=12;const pfl=Math.min(1,31/mtof(sn));
   const f=mtof(ev.n+oct),from=ev.g!=null?mtof(ev.g+oct):0;
   const hz=pt.sweep?0:(ev.div?ev.div*bpm/60*(pt.rate||1):0);
@@ -993,9 +1003,9 @@ function bassVoice(E,pt,ev,t,d,bpm){
   if(ev.bend&&ev.bend.t==='tape'){const lp=F(E,'lowpass',8000);lp.frequency.setValueAtTime(8000,t+d*.2);lp.frequency.exponentialRampToValueAtTime(200,t1);n.connect(lp);n=lp}
   if(pt.post){const s=shaper(E,pt.post[0],pt.post[1]*(.55+ag*.5),'4x');n.connect(s);n=s}
   if(pt.hp){const h=F(E,'highpass',pt.hp);n.connect(h);n=h}
-  const top=F(E,'lowpass',Math.min(pt.top,pt.kind==='screech'?6500:7000),.6);n.connect(top);top.connect(out);
+  const top=F(E,'lowpass',Math.min(pt.top,pt.kind==='scream'?16000:pt.kind==='screech'?8000:10000),.6);n.connect(top);top.connect(out);
   if(pt.verb){const sv=E.G(pt.verb);out.connect(sv);sv.connect(E.rvIn)}
-  if(ev.sub&&!pt.noSub){let nn=ev.n;while(nn>40)nn-=12;let fg=ev.g;if(fg!=null)while(fg>40)fg-=12;
+  if(ev.sub&&!pt.noSub){let nn=ev.n;while(nn>36)nn-=12;let fg=ev.g;if(fg!=null)while(fg>36)fg-=12;
     const s=E.ctx.createOscillator();s.type='sine';pitchAuto(s.frequency,mtof(nn),ev,t,d,fg!=null?mtof(fg):0,null,pfl);s.start(t);s.stop(t1+.03);const g=envG(E,t,t1,.9*(ev.soft?.6:1),.004,.025);s.connect(g);g.connect(E.b.sub.i)}
 }
 
@@ -1155,7 +1165,7 @@ function scheduleBar(E,song,bi,t0,bpm){
 }
 
 /* per-track gain matching: render each new bass patch briefly offline and set its level */
-const CAL_T={screech:-11,laser:-10,'808':-7};
+const CAL_T={screech:-11,scream:-10,laser:-10,'808':-7};
 function calibrate(song){if(song.cal)return song.cal;
   song.cal=(async()=>{for(const pt of song.patches){if(pt.norm)continue;try{
     const sr=44100,oc=new OfflineAudioContext(1,Math.floor(sr*1.1),sr),E=makeEngine(oc,false),tap=oc.createGain();tap.connect(oc.destination);E.b.bass.i=tap;E.b.sub.i=pt.bus==='sub'?tap:oc.createGain();
