@@ -931,14 +931,14 @@ const clipCache={};function clipCurve(ceilDb){const k=Math.round(ceilDb*20);if(c
 function applyMix(E,now){
   const set=(p,v)=>{if(now)p.value=v;else p.setTargetAtTime(v,E.ctx.currentTime,.05)};
   if(E.dimW){set(E.dimW.gain,P.bwid*.55);set(E.dimDry.gain,1-P.bwid*.15);set(E.bSp.gain,P.bsp*.5)}
-  if(E.live)set(E.out.gain,P.vol);if(E.ottD){E.ottD.forEach(g=>set(g.gain,1-P.ott*.5));E.ottW.forEach(g=>set(g.gain,P.ott))}set(E.dPar.gain,P.dPunch*.7);set(E.roomIn.gain,P.dRoom*.55);set(E.b.drums.v.gain,P.drums*(window.__dg||1));set(E.b.bass.v.gain,P.bass*(window.__bg||1.6));set(E.b.sub.v.gain,P.sub*(window.__sg||1.05));
+  if(E.live)set(E.out.gain,P.vol);if(E.ottD){E.ottD.forEach(g=>set(g.gain,1-P.ott*.5));E.ottW.forEach(g=>set(g.gain,P.ott))}set(E.dPar.gain,P.dPunch*.7);set(E.roomIn.gain,P.dRoom*.55);set(E.b.drums.v.gain,P.drums*(window.__dg||1));set(E.b.bass.v.gain,P.bass*(window.__bg||1.35));set(E.b.sub.v.gain,P.sub*(window.__sg||1.05));
   set(E.b.chords.v.gain,P.chords*.8);set(E.b.lead.v.gain,P.lead*1.25);set(E.b.vox.v.gain,P.vox*1.25);set(E.b.fx.v.gain,P.fx*.9);set(E.rvOut.gain,P.rev*1.1);set(E.dlo.gain,.25+P.rev*.5);
   const M=E.M,mb=P.mMb,bt=[-4-20*mb,-4-22*mb,-4-20*mb],br=1+3*mb;
   /* reference tilt: matched to a 2010 Skrillex drop, less low-mid weight, more mids and air; the Low/Mid/High knobs work on top of it */
-  set(M.low.gain,P.mLow-2);set(M.mid.gain,P.mMid+3);set(M.high.gain,P.mHigh+3);set(M.width.gain,P.mWidth);
+  set(M.low.gain,P.mLow-1);set(M.mid.gain,P.mMid+1.5);set(M.high.gain,P.mHigh+1.5);set(M.width.gain,P.mWidth);
   M.bands.forEach((c,i)=>{set(c.threshold,bt[i]);set(c.ratio,br);set(M.bmk[i].gain,dbg(-mkDb(bt[i],br)))});
   const gt=-4-16*P.mGlue,gr=1.5+2.5*P.mGlue;set(M.glue.threshold,gt);set(M.glue.ratio,gr);set(M.glueMk.gain,dbg(-mkDb(gt,gr)));
-  M.tape.curve=driveCurve(P.mTape);set(M.loud.gain,dbg(P.mLoud));set(M.ceil.gain,dbg(P.mCeil+2));M.clip.curve=clipCurve(P.mCeil);
+  M.tape.curve=driveCurve(P.mTape);/* 2.5 dB of headroom under each preset: loud but not blasting small speakers */set(M.loud.gain,dbg(P.mLoud-2.5));set(M.ceil.gain,dbg(P.mCeil+2));M.clip.curve=clipCurve(P.mCeil);
   const by=P.mBypass==='1';set(M.wet.gain,by?0:1);set(M.dry.gain,by?1:0)}
 const dcache={};function driveCurve(dv){const k=Math.round(dv*50);if(dcache[k])return dcache[k];const a=.15+dv*1.3,n=4096,c=new Float32Array(n);for(let i=0;i<n;i++){const s=(i/(n-1)*2-1)*2;c[i]=Math.tanh(a*s)/a}return dcache[k]=c}
 const F=(E,type,f,q=.7)=>{const b=E.ctx.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;return b};
